@@ -2,11 +2,12 @@
 """
 Uygun Musun? - Çoklu Profil Ders Programı ve Anlık Durum Eşitleme Deposu.
 SQLite WAL tabanlı hafif, thread-safe kalıcılık katmanı.
-KVKK gereği öğrenci numarası veya kimlik verisi saklamaz; yalnızca profil takma adı,
-haftalık ders saatleri ve geçici durum notlarını tutar.
+Lobilerde takma ad, haftalık ders saatleri ve geçici durum notları tutulur.
+İsteğe bağlı bulut yedekleri ayrı tabloda öğrenci numarasıyla eşleştirilir.
 """
 
 import os
+import base64
 import json
 import time
 import re
@@ -14,13 +15,31 @@ import random
 import secrets
 import sqlite3
 import threading
-import hashlib
+import logging
+from functools import lru_cache
+from pathlib import Path
 from typing import Dict, Any, Optional, List
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives.asymmetric.ec import SECP256R1, EllipticCurvePrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat, load_pem_private_key
+from sync_security import (
+    BACKUP_PREFIX,
+    SyncBackupUnavailable,
+    SyncPinThrottled,
+    backup_key_check,
+    decrypt_backup,
+    encrypt_backup,
+    get_backup_key,
+    hash_sync_pin,
+    legacy_pin_digest,
+    matches_sync_pin,
+)
 
 STORE_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uygun_musun.db')
-VAPID_PUBLIC_KEY = "BDnRuh7ebajipe5pRdbsIMAKqf5iEUmThXPOXuYlcXX_5-G0pbOTm4-7axfxz5dJvloVZyNnUHlef0BmU79jMnM"
-VAPID_PRIVATE_KEY_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vapid_private_key.pem')
 VAPID_CLAIMS = {"sub": "mailto:admin@ytudostun.com"}
+SYNC_PIN_MAX_FAILURES = 5
+SYNC_PIN_WINDOW_SECONDS = 15 * 60
+logger = logging.getLogger(__name__)
 
 try:
     from pywebpush import webpush, WebPushException
@@ -129,12 +148,62 @@ def _init_db() -> None:
             )
             conn.execute(
                 '''
+                CREATE TABLE IF NOT EXISTS sync_pin_failures (
+                    student_id TEXT PRIMARY KEY,
+                    failures INTEGER NOT NULL,
+                    reset_at INTEGER NOT NULL
+                )
+                '''
+            )
+            conn.execute(
+                '''
+                CREATE TABLE IF NOT EXISTS sync_backup_config (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    key_check TEXT NOT NULL
+                )
+                '''
+            )
+            conn.execute(
+                '''
                 CREATE INDEX IF NOT EXISTS idx_transfers_expires ON ephemeral_transfers (expires_at)
                 '''
             )
             conn.commit()
+            if os.environ.get('SYNC_BACKUP_KEY'):
+                try:
+                    _migrate_legacy_backups(conn, get_backup_key())
+                except SyncBackupUnavailable:
+                    logger.warning('SYNC_BACKUP_KEY geçersiz veya veritabanıyla eşleşmiyor.')
         finally:
             conn.close()
+
+
+def _check_backup_key(conn: sqlite3.Connection, key: bytes) -> None:
+    row = conn.execute('SELECT key_check FROM sync_backup_config WHERE id = 1').fetchone()
+    if not row or not secrets.compare_digest(row[0], backup_key_check(key)):
+        raise SyncBackupUnavailable('Bulut yedekleme şu anda kullanılamıyor.')
+
+
+def _migrate_legacy_backups(conn: sqlite3.Connection, key: bytes) -> None:
+    conn.execute('PRAGMA secure_delete = ON')
+    with conn:
+        conn.execute('BEGIN IMMEDIATE')
+        conn.execute(
+            'INSERT OR IGNORE INTO sync_backup_config (id, key_check) VALUES (1, ?)',
+            (backup_key_check(key),),
+        )
+        _check_backup_key(conn, key)
+        rows = conn.execute(
+            'SELECT student_id, pin_hash, payload FROM sync_accounts WHERE payload NOT LIKE ?',
+            (BACKUP_PREFIX + '%',),
+        ).fetchall()
+        for student_id, pin_digest, payload in rows:
+            conn.execute(
+                'UPDATE sync_accounts SET pin_hash = ?, payload = ? WHERE student_id = ?',
+                (hash_sync_pin(key, pin_digest), encrypt_backup(key, student_id, payload), student_id),
+            )
+    if rows:
+        conn.execute('PRAGMA wal_checkpoint(TRUNCATE)')
 
 
 _init_db()
@@ -1065,8 +1134,28 @@ def get_room_push_subscriptions(room_code: str, exclude_profile_id: Optional[str
             conn.close()
 
 
+@lru_cache(maxsize=1)
+def _read_vapid_public_key(private_key_path: str) -> str:
+    key = load_pem_private_key(Path(private_key_path).read_bytes(), password=None)
+    if not isinstance(key, EllipticCurvePrivateKey) or not isinstance(key.curve, SECP256R1):
+        raise ValueError('Web Push için P-256 anahtarı gerekli.')
+    point = key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+    return base64.urlsafe_b64encode(point).decode('ascii').rstrip('=')
+
+
+def get_vapid_public_key() -> Optional[str]:
+    private_key_path = os.environ.get('VAPID_PRIVATE_KEY_FILE', '').strip()
+    if not webpush or not private_key_path:
+        return None
+    try:
+        return _read_vapid_public_key(private_key_path)
+    except (OSError, TypeError, ValueError, UnsupportedAlgorithm):
+        logger.warning('Web Push özel anahtar dosyası okunamadı veya geçersiz.')
+        return None
+
+
 def _dispatch_push_worker(subs: list, payload_json: str):
-    if not webpush or not os.path.exists(VAPID_PRIVATE_KEY_PATH):
+    if not get_vapid_public_key():
         return
 
     for sub in subs:
@@ -1081,8 +1170,8 @@ def _dispatch_push_worker(subs: list, payload_json: str):
             webpush(
                 subscription_info=sub_info,
                 data=payload_json,
-                vapid_private_key=VAPID_PRIVATE_KEY_PATH,
-                vapid_claims=VAPID_CLAIMS,
+                vapid_private_key=os.environ['VAPID_PRIVATE_KEY_FILE'].strip(),
+                vapid_claims=VAPID_CLAIMS.copy(),
                 ttl=3600,
             )
         except WebPushException as ex:
@@ -1162,11 +1251,27 @@ def send_push_notification_to_room(
 # Cihazlar Arası Eşleştirme & Bulut Yedekleme (Device Sync & Ephemeral Transfer)
 # ---------------------------------------------------------------------------
 
-def _hash_sync_pin(student_id: str, pin: str) -> str:
-    clean_id = re.sub(r'\D', '', str(student_id).strip())
-    clean_pin = str(pin).strip()
-    salt = f"ytu_sync_salt_2026_{clean_id}"
-    return hashlib.sha256(f"{salt}_{clean_pin}".encode('utf-8')).hexdigest()
+def _check_sync_pin(conn: sqlite3.Connection, key: bytes, student_id: str, digest: str, verifier: str) -> None:
+    now = int(time.time())
+    attempt = conn.execute(
+        'SELECT failures, reset_at FROM sync_pin_failures WHERE student_id = ? AND reset_at > ?',
+        (student_id, now),
+    ).fetchone()
+    if attempt and attempt[0] >= SYNC_PIN_MAX_FAILURES:
+        raise SyncPinThrottled('Çok fazla hatalı PIN denemesi yapıldı. Lütfen daha sonra tekrar deneyin.')
+    if matches_sync_pin(key, digest, verifier):
+        conn.execute('DELETE FROM sync_pin_failures WHERE student_id = ?', (student_id,))
+        return
+    failures, reset_at = attempt or (0, now + SYNC_PIN_WINDOW_SECONDS)
+    conn.execute(
+        '''
+        INSERT INTO sync_pin_failures (student_id, failures, reset_at) VALUES (?, ?, ?)
+        ON CONFLICT(student_id) DO UPDATE SET failures = excluded.failures, reset_at = excluded.reset_at
+        ''',
+        (student_id, failures + 1, reset_at),
+    )
+    conn.commit()
+    raise PermissionError('Bu öğrenci numarası için girilen PIN hatalı.')
 
 
 def save_sync_account(student_id: str, pin: str, payload: dict) -> dict:
@@ -1178,27 +1283,29 @@ def save_sync_account(student_id: str, pin: str, payload: dict) -> dict:
     if len(clean_pin) < 4:
         raise ValueError('PIN kodu en az 4 haneli olmalıdır.')
 
-    pin_hash = _hash_sync_pin(clean_id, clean_pin)
+    key = get_backup_key()
+    pin_digest = legacy_pin_digest(clean_id, clean_pin)
     now = int(time.time())
-    payload_json = json.dumps(payload, ensure_ascii=False)
+    encrypted = encrypt_backup(key, clean_id, json.dumps(payload, ensure_ascii=False))
 
     with _DB_LOCK:
         conn = _get_conn()
         try:
+            conn.execute('BEGIN IMMEDIATE')
+            _check_backup_key(conn, key)
             cursor = conn.cursor()
             cursor.execute('SELECT pin_hash FROM sync_accounts WHERE student_id = ?', (clean_id,))
             row = cursor.fetchone()
             if row:
-                if row[0] != pin_hash:
-                    raise PermissionError('Bu öğrenci numarası için girilen PIN hatalı.')
+                _check_sync_pin(conn, key, clean_id, pin_digest, row[0])
                 cursor.execute(
                     'UPDATE sync_accounts SET payload = ?, updated_at = ? WHERE student_id = ?',
-                    (payload_json, now, clean_id)
+                    (encrypted, now, clean_id)
                 )
             else:
                 cursor.execute(
                     'INSERT INTO sync_accounts (student_id, pin_hash, payload, updated_at) VALUES (?, ?, ?, ?)',
-                    (clean_id, pin_hash, payload_json, now)
+                    (clean_id, hash_sync_pin(key, pin_digest), encrypted, now)
                 )
             conn.commit()
             return {
@@ -1214,20 +1321,22 @@ def save_sync_account(student_id: str, pin: str, payload: dict) -> dict:
 def load_sync_account(student_id: str, pin: str) -> dict:
     clean_id = re.sub(r'\D', '', str(student_id).strip())
     clean_pin = str(pin).strip()
-    pin_hash = _hash_sync_pin(clean_id, clean_pin)
+    key = get_backup_key()
+    pin_digest = legacy_pin_digest(clean_id, clean_pin)
 
     with _DB_LOCK:
         conn = _get_conn()
         try:
+            conn.execute('BEGIN IMMEDIATE')
+            _check_backup_key(conn, key)
             cursor = conn.cursor()
             cursor.execute('SELECT pin_hash, payload, updated_at FROM sync_accounts WHERE student_id = ?', (clean_id,))
             row = cursor.fetchone()
             if not row:
                 raise KeyError('Bu öğrenci numarasına ait yedek bulunamadı.')
-            if row[0] != pin_hash:
-                raise PermissionError('Hatalı PIN kodu.')
-
-            payload = json.loads(row[1])
+            _check_sync_pin(conn, key, clean_id, pin_digest, row[0])
+            payload = json.loads(decrypt_backup(key, clean_id, row[1]))
+            conn.commit()
             return {
                 'status': 'success',
                 'student_id': clean_id,

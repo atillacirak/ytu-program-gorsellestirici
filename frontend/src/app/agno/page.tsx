@@ -17,10 +17,13 @@ import {
   Target,
   Trophy,
   ShieldCheck,
-  Award
+  Award,
+  ChevronDown
 } from 'lucide-react';
 import AnimatedCounter from '../../components/AnimatedCounter';
 import PrivacyModal from '../../components/PrivacyModal';
+import AgnoMobileSemester, { FIRST_COURSE_DRAFT } from '../../components/AgnoMobileSemester';
+import type { ScenarioCourse, ScenarioCourseField } from '../../components/AgnoMobileSemester';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
@@ -43,18 +46,11 @@ const GRADE_WEIGHTS: Record<string, number | null> = {
 import { extractMetadataFromPngArrayBuffer } from '../../utils/pngMetadata';
 import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 
-interface ScenarioCourse {
-  id: string;
-  code: string;
-  name: string;
-  credits: number | string; // placeholder görünmesi için string ('') olabilir
-  expectedGrade: string;
-  term?: string;
-}
-
 export default function GanoCalculator() {
   const router = useRouter();
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [mobilePastOpen, setMobilePastOpen] = useState(false);
+  const [mobileTargetOpen, setMobileTargetOpen] = useState(false);
   // Past state (LocalStorage ile kalıcı)
   const [pastCgpa, setPastCgpa] = useLocalStorageState<string>('ytu_agno_past_cgpa', '');
   const [pastTotalCredits, setPastTotalCredits] = useLocalStorageState<string>('ytu_agno_past_credits', '');
@@ -463,10 +459,13 @@ export default function GanoCalculator() {
     }
   }, []);
 
-  const updateCourse = (id: string, field: keyof ScenarioCourse, value: any) => {
-    setCurrentCourses(prev => prev.map(c => 
-      c.id === id ? { ...c, [field]: value } : c
-    ));
+  const updateCourse = (id: string, field: ScenarioCourseField, value: string) => {
+    setCurrentCourses((prev) => {
+      if (id === FIRST_COURSE_DRAFT.id && prev.length === 0) {
+        return [{ ...FIRST_COURSE_DRAFT, [field]: value }];
+      }
+      return prev.map((course) => course.id === id ? { ...course, [field]: value } : course);
+    });
 
     if ((field === 'code' || field === 'name') && value && value.trim().length >= 3) {
       const currentItem = currentCourses.find(c => c.id === id);
@@ -476,7 +475,7 @@ export default function GanoCalculator() {
       lookupCourseData(codeVal, nameVal).then(found => {
         if (found) {
           setCurrentCourses(prev => prev.map(c => {
-            if (c.id !== id) return c;
+            if (c.id !== id || c[field] !== value) return c;
             return {
               ...c,
               name: (field === 'code' && found.name) ? found.name : c.name,
@@ -486,6 +485,17 @@ export default function GanoCalculator() {
         }
       });
     }
+  };
+
+  const openGradeSimulator = (course: ScenarioCourse) => {
+    try {
+      localStorage.setItem('ytu_pending_harf_notu_course', JSON.stringify({
+        code: course.code || '',
+        name: course.name || '',
+        credits: course.credits ?? '',
+      }));
+    } catch {}
+    router.push('/harf-notu');
   };
 
   const addPastCourse = () => {
@@ -555,31 +565,61 @@ export default function GanoCalculator() {
     <div className="min-h-screen bg-slate-50 text-slate-800 p-0 md:p-0 font-sans">
       
 
-      <div className="max-w-4xl mx-auto space-y-4 pb-28 px-3 md:px-6">
+      <div className="mx-auto max-w-4xl space-y-3 px-3 pt-3 pb-8 md:space-y-4 md:px-6 md:pt-0 md:pb-28">
+        <input ref={transcriptInputRef} type="file" accept=".pdf" className="hidden" onChange={handleTranscriptUpload} />
+        <input ref={scheduleInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg" className="hidden" onChange={handleScheduleUpload} />
         
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-blue-100 text-blue-600 rounded-xl">
-              <Calculator size={22} />
+        <div className="flex items-center justify-between gap-2 md:mb-5 md:gap-3">
+          <div className="flex min-w-0 items-center gap-2 md:gap-3">
+            <div className="mobile-grade-icon flex size-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-600 md:size-11">
+              <Calculator aria-hidden="true" size={20} />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">AGNO Hesaplayıcı</h1>
-              <p className="text-slate-500 text-xs sm:text-sm">Mevcut notlarınızı girin ve dönem sonu senaryonuzu oluşturun. Transkript yükleyerek verdiğiniz dersleri, ortalamanızı ve bu dönem aldığınız dersleri içe aktarabilirsiniz.</p>
+              <h1 className="text-base font-bold text-slate-900 md:text-xl">AGNO Hesaplayıcı</h1>
+              <p className="hidden text-sm text-slate-500 md:block">Mevcut notlarınızı girin ve dönem sonu senaryonuzu oluşturun. Transkript yükleyerek verdiğiniz dersleri, ortalamanızı ve bu dönem aldığınız dersleri içe aktarabilirsiniz.</p>
             </div>
           </div>
           
+          <button
+            type="button"
+            onClick={() => transcriptInputRef.current?.click()}
+            disabled={isUploadingTranscript}
+            className="mobile-grade-secondary flex min-h-11 shrink-0 items-center gap-1.5 border px-2.5 text-xs font-semibold disabled:opacity-60 md:hidden"
+          >
+            {isUploadingTranscript ? <RefreshCw aria-hidden="true" size={16} className="animate-spin" /> : <Upload aria-hidden="true" size={16} />}
+            {isUploadingTranscript ? 'Okunuyor…' : 'Transkript yükle'}
+          </button>
           <button 
             onClick={resetAll}
-            className="text-xs flex items-center justify-center gap-1.5 text-slate-500 bg-white hover:bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-xl transition-colors font-medium shadow-sm"
+            className="hidden shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-500 shadow-sm transition-colors hover:bg-slate-100 md:flex"
           >
             <RotateCcw size={16} />
             Sıfırla
           </button>
         </div>
 
+        <AgnoMobileSemester
+          courses={currentCourses}
+          gradeWeights={GRADE_WEIGHTS}
+          termGpa={calculatedGpa.termCredits > 0 ? calculatedGpa.termGpa : null}
+          newCgpa={Number.isFinite(parseFloat(pastCgpa)) && parseFloat(pastTotalCredits) > 0 ? calculatedGpa.newCgpa : null}
+          isUploadingSchedule={isUploadingSchedule}
+          onAddCourse={addManualCourse}
+          onImportSchedule={() => scheduleInputRef.current?.click()}
+          onEditCourse={updateCourse}
+          onRemoveCourse={removeCourse}
+          onClearCourses={clearAllCourses}
+          onOpenGradeSimulator={openGradeSimulator}
+        />
+
         {/* Past GPA Card */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <button type="button" aria-controls="agno-past-courses" aria-expanded={mobilePastOpen} onClick={() => setMobilePastOpen(!mobilePastOpen)} className="mobile-grade-disclosure flex min-h-11 w-full items-center gap-2 border px-3 text-left text-sm font-semibold md:hidden">
+          <GraduationCap aria-hidden="true" className="size-4" />
+          Geçmiş notlar ve AGNO
+          <ChevronDown aria-hidden="true" className={`ml-auto size-4 ${mobilePastOpen ? 'rotate-180' : ''}`} />
+        </button>
+        <div id="agno-past-courses" className={`${mobilePastOpen ? 'block' : 'hidden'} rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden md:block`}>
           <div className="p-3 border-b border-slate-100 bg-[#0c3f79]/5 flex flex-col md:flex-row md:justify-between md:items-center gap-3">
             <div>
               <div className="flex items-center gap-2 font-semibold text-slate-700">
@@ -592,13 +632,6 @@ export default function GanoCalculator() {
             </div>
             
             <div className="flex items-center gap-2">
-              <input 
-                type="file" 
-                accept=".pdf" 
-                className="hidden" 
-                ref={transcriptInputRef}
-                onChange={handleTranscriptUpload}
-              />
               <button 
                 onClick={() => transcriptInputRef.current?.click()}
                 disabled={isUploadingTranscript}
@@ -762,7 +795,12 @@ export default function GanoCalculator() {
         </div>
 
         {/* Target GPA Goal Card */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <button type="button" aria-controls="agno-target-gpa" aria-expanded={mobileTargetOpen} onClick={() => setMobileTargetOpen(!mobileTargetOpen)} className="mobile-grade-disclosure flex min-h-11 w-full items-center gap-2 border px-3 text-left text-sm font-semibold md:hidden">
+          <Trophy aria-hidden="true" className="size-4" />
+          Hedef AGNO
+          <ChevronDown aria-hidden="true" className={`ml-auto size-4 ${mobileTargetOpen ? 'rotate-180' : ''}`} />
+        </button>
+        <div id="agno-target-gpa" className={`${mobileTargetOpen ? 'block' : 'hidden'} rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden md:block`}>
           <div className="p-3 border-b border-slate-100 bg-[#0c3f79]/5 flex flex-col md:flex-row md:justify-between md:items-center gap-3">
             <div>
               <div className="flex items-center gap-2 font-semibold text-slate-700">
@@ -874,7 +912,7 @@ export default function GanoCalculator() {
         </div>
 
         {/* Current Semester Card */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
           <div className="p-3 border-b border-slate-100 bg-[#0c3f79]/5 flex flex-col md:flex-row md:justify-between md:items-center gap-3">
             <div>
               <div className="flex items-center gap-2 font-semibold text-slate-700">
@@ -887,13 +925,6 @@ export default function GanoCalculator() {
             </div>
             
             <div className="flex items-center gap-2">
-              <input 
-                type="file" 
-                accept=".pdf,.png,.jpg,.jpeg" 
-                className="hidden" 
-                ref={scheduleInputRef}
-                onChange={handleScheduleUpload}
-              />
               <button 
                 onClick={() => scheduleInputRef.current?.click()}
                 disabled={isUploadingSchedule}
@@ -998,19 +1029,7 @@ export default function GanoCalculator() {
                           </select>
                           <button
                             type="button"
-                            onClick={() => {
-                              try {
-                                localStorage.setItem(
-                                  'ytu_pending_harf_notu_course',
-                                  JSON.stringify({
-                                    code: course.code || '',
-                                    name: course.name || '',
-                                    credits: course.credits ?? ''
-                                  })
-                                );
-                              } catch {}
-                              router.push('/harf-notu');
-                            }}
+                            onClick={() => openGradeSimulator(course)}
                             title="Bu dersin vize/final notlarına göre harf notunu hesapla"
                             aria-label={`${course.code || course.name || 'Ders'} için harf notu hesapla`}
                             className="p-2 rounded-lg bg-sky-50 hover:bg-[#0c3f79] text-[#0c3f79] hover:text-white border border-sky-200 transition-colors cursor-pointer shrink-0"
@@ -1084,6 +1103,10 @@ export default function GanoCalculator() {
         )}
 
         {/* Footer info */}
+        <button type="button" onClick={resetAll} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 md:hidden">
+          <RotateCcw aria-hidden="true" className="size-4" />
+          Tümünü sıfırla
+        </button>
         <div className="text-center text-xs text-slate-400 pt-6 pb-4">
           <p className="font-medium">YTÜ Dostun — AGNO &amp; YANO Hesaplayıcı</p>
           <p className="text-[11px] mt-1 flex items-center justify-center gap-2">
@@ -1110,7 +1133,7 @@ export default function GanoCalculator() {
       <PrivacyModal isOpen={showPrivacyModal} onClose={() => setShowPrivacyModal(false)} />
 
       {/* Sticky Bottom Bar for Results */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-3 py-2 sm:p-4 shadow-[0_-10px_40px_rgba(0,0,0,0.05)] z-50">
+      <div className="fixed bottom-0 left-0 right-0 z-50 hidden border-t border-slate-200 bg-white p-4 shadow-[0_-10px_40px_rgba(0,0,0,0.05)] md:block">
         <div className="max-w-4xl mx-auto flex flex-row items-center justify-between gap-2 sm:gap-4">
 
           <div className="flex items-center gap-3 sm:gap-6">

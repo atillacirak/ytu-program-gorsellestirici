@@ -1,6 +1,7 @@
 fastapi
 uvicorn
 pdfplumber
+pdfminer.six
 pypdfium2
 python-multipart
 pydantic
@@ -10,3 +11,4 @@ requests
 python-dotenv
 pywebpush
 py-vapid
+cryptography

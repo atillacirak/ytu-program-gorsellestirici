@@ -1,11 +1,11 @@
 "use client";
 
-import React from 'react';
+import React, { useId, useState } from 'react';
 import Link from 'next/link';
 import {
-  Calendar, Building2, Upload, Download, Printer, LayoutGrid, BookOpen, Clock,
-  Palette, Pencil, X, Check, Trash2, StickyNote, GraduationCap, Layers,
-  RotateCcw, Calculator, FileText, Compass
+  Calendar, Building2, Upload, Download, LayoutGrid, BookOpen, Clock,
+  Palette, Pencil, Trash2, StickyNote, GraduationCap, Layers,
+  RotateCcw, Calculator, FileText, Compass, ChevronDown, SlidersHorizontal
 } from 'lucide-react';
 
 interface ScheduleToolbarProps {
@@ -36,7 +36,6 @@ interface ScheduleToolbarProps {
   handleChangeFontScale: (scale: number) => void;
   handleResetChanges: () => void;
   getTotalWeeklyHours: (summary?: any[]) => number;
-  onOpenPrepModal?: () => void;
 }
 
 export default function ScheduleToolbar({
@@ -66,30 +65,62 @@ export default function ScheduleToolbar({
   scheduleFontScale,
   handleChangeFontScale,
   handleResetChanges,
-  getTotalWeeklyHours,
-  onOpenPrepModal
+  getTotalWeeklyHours
 }: ScheduleToolbarProps) {
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const optionsId = useId();
+  const courseCount = visualizerData.courses_summary?.length || 0;
+  const weeklyHours = getTotalWeeklyHours(visualizerData.courses_summary);
+
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs space-y-4 no-print text-slate-900">
+    <div className="flex flex-col gap-3 bg-white border border-slate-200 rounded-xl p-3 md:p-5 shadow-xs md:gap-4 no-print text-slate-900">
       {/* Satır 1: Başlık ve Ana Eylem Butonları */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 md:gap-4">
         {/* Program Başlık Alanı */}
-        <div className="flex items-center space-x-3.5">
-          <div className="w-10 h-10 bg-slate-100 border border-slate-200 rounded-lg flex items-center justify-center text-[#0c3f79] font-bold text-base shadow-2xs">
-            <Calendar className="w-5 h-5 text-[#0c3f79]" />
+        <div className="flex min-w-0 items-center gap-2.5 md:gap-3.5">
+          <div className="schedule-heading-icon flex size-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-[#0c3f79] shadow-2xs md:size-10">
+            <Calendar aria-hidden="true" className="size-[18px] md:size-5" />
           </div>
           <div>
             <h2 className="text-sm sm:text-base font-bold text-slate-900">
               Haftalık Ders Programı
             </h2>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              {visualizerData.term ? `${visualizerData.term} Öğretim Yarıyılı` : 'Görsel Çizelge'}
+              {visualizerData.term || 'Görsel Çizelge'}
+              <span className="hidden md:inline">{visualizerData.term ? ' Öğretim Yarıyılı' : ''}</span>
+              <span className="md:hidden"> · {courseCount} ders · {weeklyHours} saat</span>
             </p>
           </div>
         </div>
 
+        <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 md:hidden">
+          <div className="relative min-w-0">
+            <select
+              aria-label="Program görünümü"
+              value={visualizerViewMode}
+              onChange={(event) => setVisualizerViewMode(event.currentTarget.value as ScheduleToolbarProps['visualizerViewMode'])}
+              className="mobile-schedule-view min-h-11 w-full appearance-none border px-3 pr-8 text-base font-semibold focus-visible:outline-2"
+            >
+              <option value="table">Haftalık çizelge</option>
+              <option value="cards">Günlük dağılım</option>
+              <option value="summary">Ders listesi</option>
+            </select>
+            <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-[color:var(--accent-primary)]" />
+          </div>
+          <button
+            type="button"
+            aria-expanded={optionsOpen}
+            aria-controls={`${optionsId}-actions ${optionsId}-display`}
+            onClick={() => setOptionsOpen(!optionsOpen)}
+            className="mobile-schedule-actions flex min-h-11 items-center gap-1.5 border px-3 text-sm font-semibold focus-visible:outline-2"
+          >
+            <SlidersHorizontal aria-hidden="true" className="size-4" />
+            İşlemler
+          </button>
+        </div>
+
         {/* Hızlı Eylemler (Aktar / Kaydet / Yazdır / Değiştir) */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div id={`${optionsId}-actions`} className={`${optionsOpen ? 'flex' : 'hidden'} w-full flex-wrap items-center gap-2 border-t border-slate-200 pt-3 md:flex md:w-auto md:border-0 md:pt-0 [&>a]:min-h-11 [&>button]:min-h-11 [&>label]:min-h-11 md:[&>a]:min-h-0 md:[&>button]:min-h-0 md:[&>label]:min-h-0`}>
           <button
             onClick={handleTransferToAbsence}
             className="flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer"
@@ -105,7 +136,7 @@ export default function ScheduleToolbar({
             title="Bu programdaki dersleri AGNO Hesaplama sayfasına aktarır"
           >
             <Calculator className="w-3.5 h-3.5" />
-            <span>AGNO'ya Gönder</span>
+            <span>AGNO’ya Gönder</span>
           </button>
 
           <Link
@@ -115,12 +146,12 @@ export default function ScheduleToolbar({
           >
             <Compass className="w-3.5 h-3.5 text-emerald-600" />
             <span>Akademik Planlama</span>
-            <span className="text-[8.5px] bg-emerald-600 text-white px-1.5 py-0.5 rounded-full font-extrabold uppercase leading-tight">Yeni</span>
+            <span className="hidden text-[8.5px] bg-emerald-600 text-white px-1.5 py-0.5 rounded-full font-extrabold uppercase leading-tight md:inline">Yeni</span>
           </Link>
 
           <button
             onClick={handleExportVisualizerPNG}
-            className="flex items-center space-x-1.5 px-3.5 py-1.5 bg-[#0c3f79] hover:bg-[#00306a] text-white text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer"
+            className="order-first flex items-center space-x-1.5 px-3.5 py-1.5 bg-[#0c3f79] hover:bg-[#00306a] text-white text-xs font-semibold rounded-lg shadow-2xs transition-all cursor-pointer md:order-none"
           >
             <Download className="w-3.5 h-3.5" />
             <span>PNG Kaydet</span>
@@ -140,7 +171,7 @@ export default function ScheduleToolbar({
           />
           <label
             htmlFor="replace-schedule-pdf"
-            className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-disabled:opacity-60"
+            className="order-first flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-disabled:opacity-60 md:order-none"
           >
             <Upload aria-hidden="true" className="size-3.5" />
             Yeni Belge
@@ -163,10 +194,10 @@ export default function ScheduleToolbar({
       {visualizerError && <p role="alert" className="text-sm text-rose-700">{visualizerError}</p>}
 
       {/* Satır 2: Görünüm Seçenekleri ve Filtreler */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+      <div id={`${optionsId}-display`} className={`${optionsOpen ? 'flex' : 'hidden'} flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 md:flex`}>
         <div className="flex items-center gap-2 flex-wrap">
           {/* Görünüm Modu */}
-          <div className="bg-slate-100 p-1 rounded-lg border border-slate-200 flex items-center gap-1">
+          <div className="hidden bg-slate-100 p-1 rounded-lg border border-slate-200 md:flex items-center gap-1">
             <button
               onClick={() => setVisualizerViewMode('table')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
@@ -203,7 +234,7 @@ export default function ScheduleToolbar({
           </div>
 
           {/* Renk Seçici (Renkli / Sade) */}
-          <div className="bg-slate-100 p-1 rounded-lg border border-slate-200 flex items-center gap-1">
+          <div className="bg-slate-100 p-1 rounded-lg border border-slate-200 flex items-center gap-1 [&>button]:min-h-9 md:[&>button]:min-h-0">
             <button
               onClick={() => setVisualizerColorMode('colored')}
               className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
@@ -231,9 +262,9 @@ export default function ScheduleToolbar({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap [&>button]:min-h-11 md:[&>button]:min-h-0">
           {/* Bilgi Göster / Gizle Seçenekleri */}
-          <div className="bg-slate-100 p-1 rounded-lg border border-slate-200 flex items-center gap-1">
+          <div className="bg-slate-100 p-1 rounded-lg border border-slate-200 flex flex-wrap items-center gap-1 [&>label]:min-h-9 md:[&>label]:min-h-0">
             <label className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white hover:bg-slate-50 rounded-md border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer transition-all select-none shadow-2xs" title="Hoca kısaltmalarını göster/gizle">
               <input
                 type="checkbox"
@@ -270,7 +301,7 @@ export default function ScheduleToolbar({
 
           {/* Düzenle Modu Butonu */}
           <button
-            onClick={() => setIsEditMode(!isEditMode)}
+            onClick={() => { setIsEditMode(!isEditMode); setOptionsOpen(false); }}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 border shadow-2xs ${
               isEditMode
                 ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-600 font-bold'
@@ -387,16 +418,16 @@ export default function ScheduleToolbar({
       )}
 
       {/* Özet Göstergeleri */}
-      <div className="flex items-center gap-3 pt-3 border-t border-slate-100 flex-wrap text-xs text-slate-600">
+      <div className="hidden items-center gap-3 pt-3 border-t border-slate-100 flex-wrap text-xs text-slate-600 md:flex">
         <span className="px-2.5 py-1 bg-slate-50 rounded-lg border border-slate-200 flex items-center gap-1.5">
           <BookOpen className="w-3.5 h-3.5 text-slate-500" />
-          Kayıtlı Ders: <strong className="text-slate-900 font-mono">{visualizerData.courses_summary?.length || 0}</strong>
+          Kayıtlı Ders: <strong className="text-slate-900 font-mono">{courseCount}</strong>
         </span>
 
         <span className="px-2.5 py-1 bg-slate-50 rounded-lg border border-slate-200 flex items-center gap-1.5">
           <Clock className="w-3.5 h-3.5 text-slate-500" />
           Haftalık Toplam: <strong className="text-slate-900 font-mono">
-            {getTotalWeeklyHours(visualizerData.courses_summary)}
+            {weeklyHours}
           </strong> Saat
         </span>
 

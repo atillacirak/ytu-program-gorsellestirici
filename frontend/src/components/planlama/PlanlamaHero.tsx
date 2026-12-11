@@ -65,25 +65,41 @@ export const PlanlamaHero = React.memo(function PlanlamaHero({
 
   return (
     <div className="bg-gradient-to-b from-[#0c3f79] to-[#092d58] text-white border-b border-slate-200">
-      <div className="max-w-7xl mx-auto px-4 py-4 space-y-3 md:py-6 md:space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto space-y-2 px-3 py-3 md:space-y-5 md:px-4 md:py-6">
+        <div className="flex flex-col justify-between gap-2 md:gap-4 lg:flex-row lg:items-center">
           <div className="space-y-1">
             <div className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/30 text-amber-300 text-xs font-bold">
               <Compass className="w-3.5 h-3.5" />
               <span>YTÜ Bologna Müfredat & Mezuniyet Simülatörü</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              Akademik Planlama & Erken Mezuniyet Senaryosu
+            <h1 className="flex items-center gap-2 text-xl font-extrabold tracking-tight sm:text-2xl">
+              <Compass aria-hidden="true" className="size-5 shrink-0 text-amber-300 md:hidden" />
+              <span>Akademik Planlama<span className="hidden md:inline"> &amp; Erken Mezuniyet Senaryosu</span></span>
             </h1>
-            <p className="text-xs sm:text-sm text-blue-100/80 max-w-2xl">
+            <p className="hidden max-w-2xl text-sm text-blue-100/80 md:block">
               Bölüm müfredatınızı yarıyıllara göre dağıtın, araya <strong>Yaz Okulu</strong> ekleyerek{' '}
               <strong>3.5 yılda mezuniyet</strong> veya üstten ders alma senaryolarınızı kredi ve
               Güz/Bahar kurallarına göre test edin.
             </p>
           </div>
 
+          <button
+            type="button"
+            aria-label={programName ? `Bölüm ve planlama ayarları, ${programName}` : 'Bölüm ve planlama ayarları'}
+            aria-expanded={detailsOpen}
+            aria-controls="plan-program-selectors plan-summary-details"
+            onClick={() => setDetailsOpen(!detailsOpen)}
+            className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-left text-sm font-semibold focus-visible:outline-2 md:hidden"
+          >
+            <span className="min-w-0 truncate">{programName || 'Bölüm ve planlama ayarları'}</span>
+            <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-amber-300 ${detailsOpen ? 'rotate-180' : ''}`} />
+          </button>
+
           {/* Faculty & Department Selectors */}
-          <div className="grid min-w-0 w-full grid-cols-1 gap-2.5 sm:grid-cols-2 lg:w-auto lg:min-w-[500px]">
+          <div
+            id="plan-program-selectors"
+            className={`${detailsOpen ? 'grid' : 'hidden'} min-w-0 w-full grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid lg:w-auto lg:min-w-[500px]`}
+          >
             <div className="min-w-0 bg-white/10 border border-white/15 rounded-xl p-2.5">
               <label htmlFor="plan-faculty" className="block text-[10px] font-bold uppercase tracking-wider text-blue-200 mb-1">
                 1. Fakülte Seçin
@@ -93,7 +109,7 @@ export const PlanlamaHero = React.memo(function PlanlamaHero({
                 value={selectedFaculty}
                 onChange={(e) => onFacultyChange(e.target.value)}
                 disabled={loadingPrograms}
-                className="w-full bg-slate-900/70 text-white text-xs font-semibold rounded-lg px-2.5 py-2 border border-white/15 focus:outline-none focus:border-amber-400"
+                className="min-h-11 w-full bg-slate-900/70 text-white text-base font-semibold rounded-lg px-2.5 py-2 border border-white/15 focus:outline-none focus:border-amber-400 md:min-h-0 md:text-xs"
               >
                 {faculties.map((f) => (
                   <option key={f.faculty} value={f.faculty} className="bg-slate-900 text-white">
@@ -110,9 +126,9 @@ export const PlanlamaHero = React.memo(function PlanlamaHero({
               <select
                 id="plan-program"
                 value={selectedProgramId}
-                onChange={(e) => onProgramChange(e.target.value)}
+                onChange={(e) => { onProgramChange(e.target.value); setDetailsOpen(false); }}
                 disabled={loadingPrograms || loadingCurriculum}
-                className="w-full bg-slate-900/70 text-white text-xs font-semibold rounded-lg px-2.5 py-2 border border-white/15 focus:outline-none focus:border-amber-400"
+                className="min-h-11 w-full bg-slate-900/70 text-white text-base font-semibold rounded-lg px-2.5 py-2 border border-white/15 focus:outline-none focus:border-amber-400 md:min-h-0 md:text-xs"
               >
                 {currentFacultyPrograms.map((p) => (
                   <option key={p.id} value={p.id} className="bg-slate-900 text-white">
@@ -125,31 +141,14 @@ export const PlanlamaHero = React.memo(function PlanlamaHero({
           </div>
         </div>
 
-        <dl className="grid grid-cols-3 gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 md:hidden">
-          <div>
-            <dt className="text-xs text-blue-100">Mezuniyet</dt>
-            <dd className="font-bold">{summary.gradYears} yıl</dd>
+        {!loadingPrograms && !loadingCurriculum && programName && (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-blue-100 md:hidden">
+            <span title={activeScenarioName} className="max-w-full truncate rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 font-semibold text-white">
+              {activeScenarioName}
+            </span>
+            <span className="font-medium">{summary.gradYears} yıl · {summary.totalPlacedEcts} AKTS · {summary.totalPlacedCredits} kredi</span>
           </div>
-          <div>
-            <dt className="text-xs text-blue-100">AKTS</dt>
-            <dd className="font-bold">{summary.totalPlacedEcts}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-blue-100">Kredi</dt>
-            <dd className="font-bold">{summary.totalPlacedCredits}</dd>
-          </div>
-        </dl>
-
-        <button
-          type="button"
-          aria-expanded={detailsOpen}
-          aria-controls="plan-summary-details"
-          onClick={() => setDetailsOpen(!detailsOpen)}
-          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-white/15 px-3 text-left text-sm font-semibold focus-visible:outline-2 md:hidden"
-        >
-          Muafiyet ve planlama kuralları
-          <ChevronDown aria-hidden="true" className={`size-4 shrink-0 ${detailsOpen ? 'rotate-180' : ''}`} />
-        </button>
+        )}
 
         {/* Live Graduation Summary Cards */}
         <div id="plan-summary-details" className={`${detailsOpen ? 'grid' : 'hidden'} gap-3 md:grid md:grid-cols-2 lg:grid-cols-4`}>

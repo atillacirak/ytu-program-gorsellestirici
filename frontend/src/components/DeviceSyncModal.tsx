@@ -25,6 +25,7 @@ import {
   Layers
 } from 'lucide-react';
 import { generateQrMatrix } from '../utils/qrCodeGenerator';
+import { readHarfNotuBackup, restoreHarfNotuBackup } from '../utils/harfNotuSync';
 
 interface DeviceSyncModalProps {
   isOpen: boolean;
@@ -226,6 +227,7 @@ export default function DeviceSyncModal({
       agno,
       academic_plan,
       absence,
+      harf_notu: readHarfNotuBackup(localStorage),
       exported_at: Date.now()
     };
   };
@@ -257,7 +259,7 @@ export default function DeviceSyncModal({
       payload.absence && payload.absence.courses && payload.absence.courses.length > 0
     );
 
-    return hasSched || hasLobb || hasNot || hasAg || hasPl || hasAbs;
+    return hasSched || hasLobb || hasNot || hasAg || hasPl || hasAbs || !!payload.harf_notu?.courses.length;
   };
 
   // Yerel veri envanteri (UI durum çipi için)
@@ -282,7 +284,7 @@ export default function DeviceSyncModal({
     try {
       const payload = collectLocalPayload();
       if (!hasAnyBackupData(payload)) {
-        throw new Error('Aktarılacak herhangi bir veri (Ders Programı, AGNO, Akademik Plan veya Lobi) bulunamadı.');
+        throw new Error('Aktarılacak kayıtlı veri bulunamadı.');
       }
 
       const res = await fetch(`${apiBase}/api/sync/transfer/create`, {
@@ -427,6 +429,8 @@ export default function DeviceSyncModal({
       } catch {}
     }
 
+    restoreHarfNotuBackup(localStorage, payload.harf_notu);
+
     if (onSyncSuccess) {
       onSyncSuccess(payload);
     }
@@ -487,7 +491,7 @@ export default function DeviceSyncModal({
     try {
       const payload = collectLocalPayload();
       if (!hasAnyBackupData(payload)) {
-        throw new Error('Yedeklenecek herhangi bir veri (Ders Programı, AGNO, Akademik Plan veya Lobi) bulunamadı.');
+        throw new Error('Yedeklenecek kayıtlı veri bulunamadı.');
       }
 
       const res = await fetch(`${apiBase}/api/sync/save`, {
@@ -507,7 +511,7 @@ export default function DeviceSyncModal({
 
       setStatusMsg({
         type: 'success',
-        text: 'Programınız, AGNO, akademik planınız ve lobileriniz PIN şifrenizle buluta güvenle yedeklendi! ☁️'
+        text: 'Bu cihazdaki desteklenen kayıtlar buluta yedeklendi.'
       });
     } catch (err: any) {
       setStatusMsg({ type: 'error', text: err.message || 'Yedekleme sırasında hata oluştu.' });
@@ -687,6 +691,13 @@ export default function DeviceSyncModal({
                     <span>AGNO ({((localInventory.agno.past_courses?.length || 0) + (localInventory.agno.current_courses?.length || 0))} Ders)</span>
                   </span>
                 ) : null}
+
+                {localInventory.harf_notu?.courses.length > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-semibold">
+                    <Calculator className="w-3 h-3 text-blue-600" />
+                    <span>Harf Notu ({localInventory.harf_notu.courses.length} ders)</span>
+                  </span>
+                )}
 
                 {localInventory.academic_plan && (
                   localInventory.academic_plan.prefs ||
@@ -938,7 +949,7 @@ export default function DeviceSyncModal({
         <div className="bg-slate-50 border-t border-slate-200 px-6 py-3 flex items-center justify-between text-[11px] text-slate-500 font-medium">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Kişisel şifre gerektirmez, veriler uçtan uca korunur.</span>
+            <span>{activeTab === 'pin' ? 'Bulut yedekleri sunucuda şifreli saklanır.' : 'Hızlı aktarım kodu tek kullanımlıktır.'}</span>
           </div>
           <button
             type="button"

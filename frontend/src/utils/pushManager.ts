@@ -2,8 +2,6 @@
  * Web Push Bildirim Yöneticisi (PWA Push API & Kilit Ekranı)
  */
 
-export const VAPID_PUBLIC_KEY = 'BDnRuh7ebajipe5pRdbsIMAKqf5iEUmThXPOXuYlcXX_5-G0pbOTm4-7axfxz5dJvloVZyNnUHlef0BmU79jMnM';
-
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -25,6 +23,27 @@ export function getNotificationPermission(): NotificationPermission | 'unsupport
   return Notification.permission;
 }
 
+async function fetchVapidPublicKey(apiBase: string): Promise<Uint8Array> {
+  const response = await fetch(`${apiBase}/api/uygun-musun/vapid-public-key`, { cache: 'no-store' });
+  const data = await response.json();
+  if (!response.ok || typeof data.public_key !== 'string') {
+    throw new Error(data.detail || 'Web Push bildirimleri şu anda kullanılamıyor.');
+  }
+  return urlBase64ToUint8Array(data.public_key);
+}
+
+function usesPublicKey(subscription: PushSubscription, publicKey: Uint8Array): boolean {
+  const existingKey = subscription.options.applicationServerKey;
+  if (!existingKey || existingKey.byteLength !== publicKey.length) return false;
+  return new Uint8Array(existingKey).every((byte, index) => byte === publicKey[index]);
+}
+
+export async function hasCurrentPushSubscription(apiBase: string): Promise<boolean> {
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager.getSubscription();
+  return !!subscription && usesPublicKey(subscription, await fetchVapidPublicKey(apiBase));
+}
+
 export async function subscribeToPush(
   roomCode: string,
   profileId: string,
@@ -42,35 +61,50 @@ export async function subscribeToPush(
 
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
+    const publicKey = await fetchVapidPublicKey(apiBase);
+    const roomUrl = `${apiBase}/api/uygun-musun/room/${encodeURIComponent(roomCode)}`;
 
-    if (!sub) {
-      const convertedKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
-      sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: convertedKey.buffer as ArrayBuffer,
-      });
+    if (sub && !usesPublicKey(sub, publicKey)) {
+      const oldEndpoint = sub.endpoint;
+      if (!(await sub.unsubscribe())) {
+        return { success: false, error: 'Önceki bildirim aboneliği yenilenemedi. Lütfen tekrar deneyin.' };
+      }
+      sub = null;
+      void fetch(`${roomUrl}/unsubscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: oldEndpoint }),
+      }).catch(() => {});
     }
 
-    const subJson = sub.toJSON();
+    let created = false;
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: publicKey.buffer as ArrayBuffer,
+      });
+      created = true;
+    }
 
-    const response = await fetch(`${apiBase}/api/uygun-musun/room/${encodeURIComponent(roomCode)}/subscribe`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        profile_id: profileId,
-        subscription: subJson,
-      }),
-    });
-
-    if (!response.ok) {
-      const errData = await response.json().catch(() => ({}));
-      return { success: false, error: errData.detail || 'Sunucuya bildirim aboneliği kaydedilemedi.' };
+    try {
+      const response = await fetch(`${roomUrl}/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile_id: profileId, subscription: sub.toJSON() }),
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.detail || 'Sunucuya bildirim aboneliği kaydedilemedi.');
+      }
+    } catch (error) {
+      if (created) await sub.unsubscribe().catch(() => {});
+      throw error;
     }
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     console.error('Push subscription failed:', err);
-    return { success: false, error: err?.message || 'Bildirim kaydedilirken bir hata oluştu.' };
+    return { success: false, error: err instanceof Error ? err.message : 'Bildirim kaydedilirken bir hata oluştu.' };
   }
 }
 
@@ -89,7 +123,7 @@ export async function sendTestPush(
       return { success: false, message: 'Test bildirimi gönderilemedi.' };
     }
     return { success: true, message: 'Test bildirimi gönderildi! Telefonunun kilit ekranını kontrol et.' };
-  } catch (err: any) {
-    return { success: false, message: err?.message || 'İstek başarısız oldu.' };
+  } catch (err) {
+    return { success: false, message: err instanceof Error ? err.message : 'İstek başarısız oldu.' };
   }
 }

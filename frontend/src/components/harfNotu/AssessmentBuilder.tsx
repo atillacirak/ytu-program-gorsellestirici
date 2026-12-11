@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Sparkles,
+  ChevronDown,
   X,
   Info,
   SlidersHorizontal
@@ -53,6 +54,8 @@ export default function AssessmentBuilder({
   items,
   onChangeItems
 }: AssessmentBuilderProps) {
+  const [presetsOpen, setPresetsOpen] = React.useState(false);
+  const presetsId = React.useId();
   const totalWeight = items.reduce((acc, i) => acc + Math.max(0, Number(i.weight) || 0), 0);
   const roundedTotalWeight = Math.round(totalWeight * 10) / 10;
   const finalWeight = items
@@ -78,6 +81,7 @@ export default function AssessmentBuilder({
   const handleApplyPreset = (presetId: string) => {
     const newItems = buildPresetItems(presetId);
     onChangeItems(newItems);
+    setPresetsOpen(false);
   };
 
   const handleQuickAdd = (type: AssessmentType, baseLabel: string, defaultWeight: number) => {
@@ -105,26 +109,32 @@ export default function AssessmentBuilder({
   return (
     <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
       {/* Başlık & Hazır Şablonlar */}
-      <div className="p-4 sm:p-5 border-b border-slate-100 bg-[#0c3f79]/[0.03] space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="space-y-2 border-b border-slate-100 bg-[#0c3f79]/[0.03] p-2.5 md:space-y-3 md:p-5">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#0c3f79]/10 text-[#0c3f79] flex items-center justify-center shrink-0">
               <SlidersHorizontal className="w-4 h-4" />
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                Değerlendirme Kalemleri &amp; Notlar
+                <span className="hidden md:inline">Değerlendirme Kalemleri &amp; </span>Notlar
               </h2>
-              <p className="text-[11px] text-slate-500">
+              {isWeightValid && <p className="text-[11px] font-semibold text-emerald-700 md:hidden">Ağırlık %100</p>}
+              <p className="hidden text-[11px] text-slate-500 md:block">
                 Hazır şablon seçebilir veya tek tıkla kalem ekleyip çıkararak yüzdeleri özelleştirebilirsiniz.
               </p>
             </div>
           </div>
+          <button type="button" aria-expanded={presetsOpen} aria-controls={presetsId} onClick={() => setPresetsOpen(!presetsOpen)} className="mobile-grade-secondary flex min-h-11 items-center gap-1.5 border px-2.5 text-xs font-semibold md:hidden">
+            <Sparkles aria-hidden="true" className="size-4" />
+            Şablon
+            <ChevronDown aria-hidden="true" className={`size-3.5 ${presetsOpen ? 'rotate-180' : ''}`} />
+          </button>
         </div>
 
         {/* Tek Tıkla Şablon Seçici */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <span className="text-[11px] font-bold text-slate-500 mr-1 flex items-center gap-1">
+        <div id={presetsId} className={`${presetsOpen ? 'flex' : 'hidden'} flex-wrap items-center gap-1.5 pt-1 md:flex`}>
+          <span className="mr-1 hidden items-center gap-1 text-[11px] font-bold text-slate-500 md:flex">
             <Sparkles className="w-3 h-3 text-amber-500" />
             Şablon:
           </span>
@@ -133,7 +143,7 @@ export default function AssessmentBuilder({
               key={preset.id}
               type="button"
               onClick={() => handleApplyPreset(preset.id)}
-              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 hover:border-[#0c3f79]/40 text-[11px] font-semibold text-slate-700 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
+              className="flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 shadow-2xs transition-colors hover:border-[#0c3f79]/40 hover:bg-slate-100 md:min-h-0"
             >
               <span>{preset.name}</span>
               <span className="text-[10px] font-mono text-slate-400">({preset.description})</span>
@@ -144,10 +154,10 @@ export default function AssessmentBuilder({
 
       {/* Canlı Ağırlık Kontrol Çubuğu */}
       <div
-        className={`px-4 py-3 border-b flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+        className={`flex-col justify-between gap-2 border-b px-3 py-2 md:gap-3 md:px-4 md:py-3 lg:flex-row lg:items-center ${
           isWeightValid
-            ? 'bg-emerald-50/50 border-emerald-100'
-            : 'bg-amber-50/80 border-amber-200'
+            ? 'hidden border-emerald-100 bg-emerald-50/50 md:flex'
+            : 'flex border-amber-200 bg-amber-50/80'
         }`}
       >
         <div className="space-y-1.5 flex-1">
@@ -164,10 +174,10 @@ export default function AssessmentBuilder({
               )}
               <span>Toplam Ağırlık: %{roundedTotalWeight}</span>
             </span>
-            <span className="text-slate-500 font-medium">
+            <span className="hidden text-slate-500 font-medium md:inline">
               Yıl İçi: <strong className="text-slate-700 font-mono">%{inTermWeight}</strong>
             </span>
-            <span className="text-slate-500 font-medium">
+            <span className="hidden text-slate-500 font-medium md:inline">
               Final/Büt: <strong className="text-slate-700 font-mono">%{Math.round(finalWeight * 10) / 10}</strong>
             </span>
           </div>
@@ -417,7 +427,7 @@ export default function AssessmentBuilder({
         {items.map((item) => {
           const badge = TYPE_BADGE_STYLES[item.type] || TYPE_BADGE_STYLES.custom;
           return (
-            <div key={item.id} className="p-4 space-y-3">
+            <div key={item.id} className="space-y-2.5 p-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-1 min-w-0">
                   <span
@@ -430,7 +440,7 @@ export default function AssessmentBuilder({
                     aria-label={`${item.label} kalem adı`}
                     value={item.label}
                     onChange={(e) => handleUpdateItem(item.id, { label: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-[#0c3f79] focus:bg-white rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-900 outline-none"
+                    className="mobile-grade-input w-full min-w-0 border px-2.5 py-1.5 text-base font-bold"
                   />
                 </div>
                 <button
@@ -462,7 +472,7 @@ export default function AssessmentBuilder({
                     onCommit={(nextWeight) =>
                       handleUpdateItem(item.id, { weight: nextWeight })
                     }
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-sm font-mono font-bold text-slate-900 outline-none focus:border-[#0c3f79]"
+                    className="mobile-grade-input min-h-11 w-full border px-2 py-2 text-base font-mono font-bold"
                   />
                 </div>
                 <div>
@@ -479,13 +489,15 @@ export default function AssessmentBuilder({
                     max="100"
                     step="0.5"
                     placeholder="Boş"
+                    aria-label={`${item.label} notum`}
+                    inputMode="decimal"
                     value={item.score === null ? '' : item.score}
                     onChange={(e) =>
                       handleUpdateItem(item.id, {
                         score: parseNullableScore(e.target.value)
                       })
                     }
-                    className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-sm font-mono font-bold text-slate-900 outline-none focus:border-[#0c3f79]"
+                    className="mobile-grade-input min-h-11 w-full border px-2 py-2 text-base font-mono font-bold"
                   />
                 </div>
                 <div>
@@ -502,13 +514,15 @@ export default function AssessmentBuilder({
                     max="100"
                     step="0.5"
                     placeholder="Ops."
+                    aria-label={`${item.label} sınıf ortalaması`}
+                    inputMode="decimal"
                     value={item.classAvg === null ? '' : item.classAvg}
                     onChange={(e) =>
                       handleUpdateItem(item.id, {
                         classAvg: parseNullableScore(e.target.value)
                       })
                     }
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-sm font-mono font-semibold text-slate-800 outline-none focus:border-[#0c3f79]"
+                    className="mobile-grade-input min-h-11 w-full border px-2 py-2 text-base font-mono font-semibold"
                   />
                 </div>
               </div>

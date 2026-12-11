@@ -54,6 +54,7 @@ export default function ScheduleTable({
     <>
       {visualizerViewMode === 'table' && (
         <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-4 overflow-x-auto">
+          <p className="no-print text-xs text-slate-600 md:hidden">Haftanın diğer günleri için yana kaydır.</p>
           <div
             id="visualizer-a4-document"
             ref={visualizerScheduleRef}

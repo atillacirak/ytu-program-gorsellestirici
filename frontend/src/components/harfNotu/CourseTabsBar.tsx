@@ -11,7 +11,8 @@ import {
   Sparkles,
   Check,
   ChevronDown,
-  Search
+  Search,
+  SlidersHorizontal
 } from 'lucide-react';
 import { CourseGradeProfile, EvaluationResult } from '../../types/harfNotu';
 import { getGradeBadgeClasses, lookupCourseInfo } from '../../utils/harfNotuUtils';
@@ -103,11 +104,11 @@ export default function CourseTabsBar({
   return (
     <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-visible">
       {/* Üst Satır: Ders Sekmeleri + Yeni Ders + İçe Aktar */}
-      <div className="p-3 sm:p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 p-2.5 md:gap-3 md:p-4">
         <div
           role="tablist"
           aria-label="Kayıtlı dönem dersleri"
-          className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1 sm:pb-0 flex-1 min-w-0"
+          className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto hide-scrollbar"
         >
           {courses.map((course, idx) => {
             const isSelected = course.id === activeCourse.id;
@@ -126,13 +127,13 @@ export default function CourseTabsBar({
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => onSelectCourse(course.id)}
-                className={`relative shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border ${
+                className={`relative flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-colors md:min-h-0 ${
                   isSelected
                     ? 'bg-[#0c3f79] text-white border-[#0c3f79] shadow-xs'
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
                 }`}
               >
-                <span className="truncate max-w-[140px]">{displayTitle}</span>
+                  <span className="max-w-[78px] truncate min-[360px]:max-w-[100px] md:max-w-[140px]">{displayTitle}</span>
                 <span
                   className={`text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded-md border ${
                     isSelected
@@ -155,14 +156,16 @@ export default function CourseTabsBar({
           })}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex shrink-0 items-center gap-1 md:gap-2">
           <button
             type="button"
             onClick={onAddCourse}
-            className="px-3 py-2 rounded-xl bg-[#0c3f79] hover:bg-[#00306a] text-white text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
+            aria-label="Yeni ders"
+            title="Yeni ders"
+            className="flex size-11 items-center justify-center gap-1.5 rounded-xl bg-[#0c3f79] text-xs font-bold text-white shadow-2xs transition-colors hover:bg-[#00306a] md:h-auto md:w-auto md:px-3 md:py-2"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Yeni Ders</span>
+            <Plus aria-hidden="true" className="size-4 md:size-3.5" />
+            <span className="hidden md:inline">Yeni Ders</span>
           </button>
 
           <div className="relative" ref={importMenuRef}>
@@ -171,11 +174,13 @@ export default function CourseTabsBar({
               onClick={() => setImportOpen((prev) => !prev)}
               aria-expanded={importOpen}
               aria-haspopup="menu"
-              className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100/80 text-amber-900 border border-amber-200 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+              aria-label="Dersleri içe aktar"
+              title="Dersleri içe aktar"
+              className="flex size-11 items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100/80 md:h-auto md:w-auto md:px-3 md:py-2"
             >
-              <Download className="w-3.5 h-3.5 text-amber-600" />
-              <span>İçe Aktar</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${importOpen ? 'rotate-180' : ''}`} />
+              <Download aria-hidden="true" className="size-4 text-amber-600 md:size-3.5" />
+              <span className="hidden md:inline">İçe Aktar</span>
+              <ChevronDown aria-hidden="true" className={`hidden size-3.5 transition-transform md:block ${importOpen ? 'rotate-180' : ''}`} />
             </button>
 
             {importOpen && (
@@ -214,6 +219,17 @@ export default function CourseTabsBar({
               </div>
             )}
           </div>
+          <button
+            type="button"
+            aria-label="Ders bilgileri"
+            title="Ders bilgileri"
+            aria-controls="grade-course-details"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen(!detailsOpen)}
+            className="mobile-grade-secondary flex size-11 items-center justify-center border md:hidden"
+          >
+            <SlidersHorizontal aria-hidden="true" className="size-4" />
+          </button>
         </div>
       </div>
 
@@ -230,16 +246,6 @@ export default function CourseTabsBar({
       )}
 
       {/* Aktif Ders Meta Bilgileri (Kod / Ad / Kredi / Sil) */}
-      <button
-        type="button"
-        aria-controls="grade-course-details"
-        aria-expanded={detailsOpen}
-        onClick={() => setDetailsOpen(!detailsOpen)}
-        className="flex min-h-11 w-full items-center justify-between gap-2 bg-slate-50/70 px-3.5 text-left text-sm font-semibold text-slate-700 focus-visible:outline-2 focus-visible:-outline-offset-2 md:hidden"
-      >
-        Ders bilgileri
-        <ChevronDown aria-hidden="true" className={`size-4 ${detailsOpen ? 'rotate-180' : ''}`} />
-      </button>
       <div
         id="grade-course-details"
         className={`${detailsOpen ? 'flex' : 'hidden'} flex-col justify-between gap-3 bg-slate-50/70 p-3.5 sm:p-4 md:flex lg:flex-row lg:items-end`}

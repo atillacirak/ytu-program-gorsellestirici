@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import {
-  Upload, AlertCircle, GraduationCap, ChevronDown, Compass, Calculator, ShieldCheck, Users, Sparkles, ArrowRight, Award
+  Upload, AlertCircle, GraduationCap, ChevronDown, Compass, Calculator, ShieldCheck, Users, Sparkles, ArrowRight, Award, FileText, CircleHelp
 } from 'lucide-react';
 import AnimatedCounter from './AnimatedCounter';
 
@@ -60,15 +60,15 @@ export default function UploadScreen({
   };
 
   return (
-    <div className="space-y-6">
-      <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 shadow-xs space-y-4" aria-labelledby="schedule-upload-title">
+    <div className="space-y-4 md:space-y-6">
+      <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 shadow-xs space-y-3 md:space-y-4" aria-labelledby="schedule-upload-title">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1.5">
             <h2 id="schedule-upload-title" className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              Haftalık ders programını oluştur
+              Ders programı yükle
             </h2>
             <p className="text-sm text-slate-600">
-              Güncel OBS veya eski USIS ders programı PDF’ini yükle, haftalık çizelgeni görüntüle.
+              OBS veya USIS ders programı PDF’ini kullan.
             </p>
           </div>
           {stats && (
@@ -84,7 +84,8 @@ export default function UploadScreen({
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          className={`rounded-xl border-2 border-dashed p-4 sm:p-6 ${isDragging ? 'border-[#0c3f79] bg-blue-50' : 'border-slate-300 bg-slate-50/70'}`}
+          className={`schedule-upload-area rounded-xl md:border-2 md:border-dashed md:p-6 ${isDragging ? 'md:border-[#0c3f79] md:bg-blue-50' : 'md:border-slate-300 md:bg-slate-50/70'}`}
+          data-dragging={isDragging || undefined}
         >
           <input
             ref={fileInputRef}
@@ -98,18 +99,23 @@ export default function UploadScreen({
               if (file) handleVisualizerPdfUpload(file);
             }}
           />
-          <button
-            type="button"
-            onClick={() => {
-              if (!visualizerPdfUploading) fileInputRef.current?.click();
-            }}
-            aria-disabled={visualizerPdfUploading}
-            className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg bg-[#0c3f79] px-4 py-2 text-sm font-semibold text-white hover:bg-[#00306a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0c3f79] aria-disabled:opacity-60"
-          >
-            <Upload aria-hidden="true" className="size-4 shrink-0" />
-            Ders programı PDF’ini yükle
-          </button>
-          <p className="mt-2 text-xs text-slate-600">PDF dosyanı bu alana sürükleyebilirsin.</p>
+          <div className="flex items-center gap-3">
+            <span className="schedule-upload-icon flex size-10 shrink-0 items-center justify-center border md:hidden">
+              <FileText aria-hidden="true" className="size-5" />
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (!visualizerPdfUploading) fileInputRef.current?.click();
+              }}
+              aria-disabled={visualizerPdfUploading}
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[#0c3f79] px-4 py-2 text-sm font-semibold text-white hover:bg-[#00306a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0c3f79] aria-disabled:opacity-60 md:flex-none"
+            >
+              <Upload aria-hidden="true" className="size-4 shrink-0" />
+              PDF seç
+            </button>
+          </div>
+          <p className="mt-2 hidden text-xs text-slate-600 md:block">PDF dosyanı bu alana sürükleyebilirsin.</p>
           <p role="status" className={visualizerPdfUploading ? 'mt-2 text-sm font-semibold text-slate-800' : 'sr-only'}>
             {visualizerPdfUploading ? 'Belge analiz ediliyor…' : ''}
           </p>
@@ -123,9 +129,10 @@ export default function UploadScreen({
 
         {/* OBS Belge Alma Talimatı */}
         <details className="group rounded-lg border border-slate-200 px-3">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-slate-800 focus-visible:outline-2">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-slate-800 focus-visible:outline-2">
+            <CircleHelp aria-hidden="true" className="size-4 shrink-0 text-[color:var(--accent-primary)] md:hidden" />
             PDF’yi nereden alırım?
-            <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
+            <ChevronDown aria-hidden="true" className="ml-auto size-4 shrink-0 group-open:rotate-180" />
           </summary>
           <ol className="list-decimal space-y-1.5 pb-3 pl-5 text-sm text-slate-700">
             <li>OBS’ye giriş yap ve <strong>Ders Programı</strong> ekranını aç.</li>
@@ -134,7 +141,7 @@ export default function UploadScreen({
           </ol>
         </details>
 
-        <figure className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4">
+        <figure className="hidden rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4 md:block">
           <figcaption className="mb-2 text-sm font-bold text-slate-800">Örnek çizelge</figcaption>
           <table className="w-full table-fixed text-left text-xs text-slate-700">
             <thead>
@@ -156,12 +163,13 @@ export default function UploadScreen({
         </figure>
 
         {/* Hazırlık Öğrencileri İçin Menü */}
-        <div className="max-w-2xl mx-auto mt-6 pt-6 border-t border-slate-200 text-left">
-          <div className="flex items-center gap-2 mb-4">
-            <GraduationCap className="w-5 h-5 text-amber-500" />
-            <h3 className="text-sm font-bold text-slate-800">Hazırlık Öğrencisi Misin?</h3>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <details className="group rounded-lg border border-slate-200 px-3">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-slate-800 focus-visible:outline-2">
+            <GraduationCap aria-hidden="true" className="size-4 text-amber-500" />
+            Hazırlık sınıfı programı
+            <ChevronDown aria-hidden="true" className="ml-auto size-4 shrink-0 group-open:rotate-180" />
+          </summary>
+          <div className="grid grid-cols-1 gap-4 pb-3 sm:grid-cols-2">
             <div>
               <label htmlFor="prep-level" className="block text-xs font-semibold text-slate-700 mb-1.5">1. Kur / Program Seçin</label>
               <select
@@ -209,12 +217,12 @@ export default function UploadScreen({
               </div>
             </div>
           </div>
-        </div>
+        </details>
 
       </section>
 
       {/* YTÜ Dostun Araç Vitrini (Cross-Promotion Grid) */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="hidden bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-4 md:block">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-500" />

@@ -65,6 +65,8 @@ export default function AcademicPlanningPage() {
 
   // Buckets, Unassigned Pool & Exemption Pool
   const [buckets, setBuckets] = useState<SemesterBucket[]>([]);
+  const [mobileSemesterId, setMobileSemesterId] = useState('');
+  const semesterCoursesRef = useRef<HTMLDivElement>(null);
   const [unassignedCourses, setUnassignedCourses] = useState<CurriculumCourse[]>([]);
   const [exemptCourses, setExemptCourses] = useState<CurriculumCourse[]>([]);
 
@@ -1063,6 +1065,7 @@ export default function AcademicPlanningPage() {
         );
       }
       setBuckets((prev) => prev.filter((b) => b.id !== bucketId));
+      setMobileSemesterId((current) => current === bucketId ? '' : current);
     },
     [buckets, showToast]
   );
@@ -1295,6 +1298,17 @@ export default function AcademicPlanningPage() {
     return f ? f.programs : [];
   }, [faculties, selectedFaculty]);
 
+  const selectedMobileSemester = buckets.find((bucket) => bucket.id === mobileSemesterId) ?? buckets[0];
+  const selectMobileSemester = useCallback((id: string) => {
+    setMobileSemesterId(id);
+    const courses = semesterCoursesRef.current;
+    if (!courses) return;
+    const topInset = parseFloat(getComputedStyle(courses).scrollMarginTop);
+    if (topInset > 0 && courses.getBoundingClientRect().top < topInset) {
+      courses.scrollIntoView({ block: 'start' });
+    }
+  }, []);
+
   const unitLabel = limitMetric === 'ects' ? 'AKTS' : 'Kredi';
   const activeScenarioName =
     scenarios.find((s) => s.id === activeScenarioId)?.name || 'Senaryo 1';
@@ -1413,6 +1427,9 @@ export default function AcademicPlanningPage() {
 
       {/* Sticky Settings, Scenario Bar & Unassigned Pool */}
       <PlanlamaToolbar
+        semesterBuckets={buckets}
+        selectedSemesterId={selectedMobileSemester?.id ?? ''}
+        onSelectSemester={selectMobileSemester}
         scenarios={scenarios}
         activeScenarioId={activeScenarioId}
         activeScenarioName={activeScenarioName}
@@ -1445,9 +1462,9 @@ export default function AcademicPlanningPage() {
       />
 
       {/* Main Content Container */}
-      <div className="max-w-7xl mx-auto px-4 pt-6 space-y-6">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-3 pt-3 md:gap-6 md:px-4 md:pt-6">
         {/* Legend & Helper Banner */}
-        <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="order-last flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-2xs md:order-none">
           <div className="flex flex-wrap items-center gap-4">
             <span className="font-bold text-slate-700 flex items-center gap-1.5">
               <Info className="w-4 h-4 text-[#0c3f79]" />
@@ -1514,19 +1531,23 @@ export default function AcademicPlanningPage() {
         )}
 
         {/* Loading State */}
-        {loadingCurriculum ? (
+        {loadingPrograms || loadingCurriculum ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
             <div className="w-10 h-10 border-4 border-[#0c3f79] border-t-transparent rounded-full animate-spin mx-auto" />
             <p className="text-sm font-bold text-slate-700">Bölüm müfredatı yükleniyor...</p>
           </div>
-        ) : (
+        ) : selectedMobileSemester ? (
           /* Academic Years Grid */
-          <div className="space-y-8">
+          <div ref={semesterCoursesRef} className="plan-semester-courses space-y-5 md:space-y-8">
+            <h2 className="sr-only md:hidden">Yarıyıl dersleri</h2>
             {yearsList.map(({ year, buckets: yearBuckets, hasSummer }) => (
-              <section key={year} className="space-y-3">
+              <section
+                key={year}
+                className={`${selectedMobileSemester.year === year ? 'flex' : 'hidden'} flex-col gap-3 md:flex`}
+              >
                 {/* Year Header */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
-                  <div className="flex items-center gap-2.5">
+                <div className="order-2 flex flex-wrap items-center justify-between gap-2 md:order-none md:border-b md:border-slate-200 md:pb-2">
+                  <div className="hidden items-center gap-2.5 md:flex">
                     <span className="w-7 h-7 rounded-lg bg-[#0c3f79] text-white font-extrabold text-xs flex items-center justify-center shadow-2xs">
                       {year}
                     </span>
@@ -1538,8 +1559,8 @@ export default function AcademicPlanningPage() {
                   <div className="flex items-center gap-2">
                     {!hasSummer && year <= 4 && (
                       <button
-                        onClick={() => addSummerSchool(year)}
-                        className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                        onClick={() => { addSummerSchool(year); selectMobileSemester(`sum-${year}`); }}
+                        className="flex min-h-11 items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-amber-600 md:min-h-0"
                       >
                         <Sun className="w-3.5 h-3.5" />
                         <span>+ {year}. Sınıf Yaz Okulu Ekle</span>
@@ -1551,7 +1572,7 @@ export default function AcademicPlanningPage() {
                           removeBucket('sem-9');
                           removeBucket('sem-10');
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                        className="flex min-h-11 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100 md:min-h-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>5. Yılı Kaldır</span>
@@ -1567,30 +1588,34 @@ export default function AcademicPlanningPage() {
                   }`}
                 >
                   {yearBuckets.map((bucket) => (
-                    <SemesterBucketCard
+                    <div
                       key={bucket.id}
-                      bucket={bucket}
-                      limitMetric={limitMetric}
-                      regularMaxLimit={regularMaxLimit}
-                      summerMaxLimit={summerMaxLimit}
-                      summerMaxCourses={summerMaxCourses}
-                      summary={summary}
-                      hasElectivePools={hasElectivePools}
-                      electivePrereqMap={electivePrereqMap}
-                      draggedCourse={draggedCourse}
-                      validateMove={validateMove}
-                      onDropCourseToBucket={handleDropToBucket}
-                      onCourseDragStart={handleCourseDragStart}
-                      onCourseDragEnd={handleCourseDragEnd}
-                      onToggleBucketCompleted={toggleBucketCompleted}
-                      onOpenCustomCourseModal={setCustomCourseModalBucketId}
-                      onRemoveBucket={removeBucket}
-                      onToggleCourseCompleted={toggleCourseCompleted}
-                      onOpenElectiveModal={handleOpenElectiveModal}
-                      onReturnCourseToDefault={returnCourseToDefault}
-                      onToggleCourseTermFlexibility={toggleCourseTermFlexibility}
-                      onOpenMoveModal={handleOpenMoveModal}
-                    />
+                      className={`${selectedMobileSemester.id === bucket.id ? 'block' : 'hidden'} min-w-0 md:contents`}
+                    >
+                      <SemesterBucketCard
+                        bucket={bucket}
+                        limitMetric={limitMetric}
+                        regularMaxLimit={regularMaxLimit}
+                        summerMaxLimit={summerMaxLimit}
+                        summerMaxCourses={summerMaxCourses}
+                        summary={summary}
+                        hasElectivePools={hasElectivePools}
+                        electivePrereqMap={electivePrereqMap}
+                        draggedCourse={draggedCourse}
+                        validateMove={validateMove}
+                        onDropCourseToBucket={handleDropToBucket}
+                        onCourseDragStart={handleCourseDragStart}
+                        onCourseDragEnd={handleCourseDragEnd}
+                        onToggleBucketCompleted={toggleBucketCompleted}
+                        onOpenCustomCourseModal={setCustomCourseModalBucketId}
+                        onRemoveBucket={removeBucket}
+                        onToggleCourseCompleted={toggleCourseCompleted}
+                        onOpenElectiveModal={handleOpenElectiveModal}
+                        onReturnCourseToDefault={returnCourseToDefault}
+                        onToggleCourseTermFlexibility={toggleCourseTermFlexibility}
+                        onOpenMoveModal={handleOpenMoveModal}
+                      />
+                    </div>
                   ))}
                 </div>
               </section>
@@ -1600,8 +1625,8 @@ export default function AcademicPlanningPage() {
             {!buckets.some((b) => b.year === 5) && (
               <div className="pt-2 flex justify-center">
                 <button
-                  onClick={addExtensionYear}
-                  className="px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-[#0c3f79] text-slate-700 hover:text-[#0c3f79] text-xs font-bold shadow-2xs flex items-center gap-2 transition-all cursor-pointer"
+                  onClick={() => { addExtensionYear(); selectMobileSemester('sem-9'); }}
+                  className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:border-[#0c3f79] hover:text-[#0c3f79] md:min-h-0"
                 >
                   <Plus className="w-4 h-4" />
                   <span>+ 5. Sınıf (9. ve 10. Uzatma Yarıyılı) Ekle</span>
@@ -1609,6 +1634,10 @@ export default function AcademicPlanningPage() {
               </div>
             )}
           </div>
+        ) : (
+          <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
+            Dersleri görmek için bölüm seçin.
+          </p>
         )}
       </div>
 

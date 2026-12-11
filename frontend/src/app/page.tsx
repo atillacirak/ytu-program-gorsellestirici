@@ -615,7 +615,7 @@ export default function Home() {
     <div className="min-h-screen flex flex-col font-sans bg-[#f8fafc] text-slate-900 transition-colors duration-200">
       
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 lg:p-8">
           <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
             {!visualizerData ? (
               <UploadScreen
@@ -633,7 +633,7 @@ export default function Home() {
               />
             ) : (
               /* Belge Yüklendi -> Resmi Çizelge Görünümü */
-              <div className="space-y-6">
+              <div className="space-y-3 md:space-y-6">
                 {/* Üst Yönetim Paneli (Modüler Toolbar) */}
                 <ScheduleToolbar
                   visualizerData={visualizerData}
@@ -663,7 +663,6 @@ export default function Home() {
                   handleChangeFontScale={handleChangeFontScale}
                   handleResetChanges={handleResetChanges}
                   getTotalWeeklyHours={getTotalWeeklyHours}
-                  onOpenPrepModal={() => setShowPrepModal(true)}
                 />
 
                 <ScheduleTable

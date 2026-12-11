@@ -2,18 +2,24 @@
 import os
 import re
 import json
+import logging
 import shutil
 import sqlite3
 import tempfile
 from typing import Dict, List, Any, Optional
 
 import pdfplumber
+from pdfplumber.utils.exceptions import PdfminerException
+from pdfminer.psparser import PSException
 from fastapi import FastAPI, UploadFile, File, HTTPException, Body
 from fastapi.middleware.cors import CORSMiddleware
 import stats_db
 import uygun_musun_store
+from sync_security import SyncBackupUnavailable, SyncPinThrottled
 
 app = FastAPI(title='YTÜ Program Görselleştirici API', version='1.0.0')
+logger = logging.getLogger(__name__)
+INVALID_PDF_DETAIL = 'PDF dosyası okunamadı. Lütfen geçerli ve parola koruması olmayan bir PDF yükleyin.'
 
 @app.get('/api/stats')
 def get_stats_endpoint(period: str = 'all'):
@@ -702,6 +708,7 @@ def parse_student_schedule_endpoint(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail='Lütfen geçerli bir PDF dosyası yükleyin.')
 
     tmp_path = _save_upload_to_tempfile(file, suffix='.pdf')
+    conn = None
 
     try:
         conn = _get_db_connection()
@@ -714,9 +721,6 @@ def parse_student_schedule_endpoint(file: UploadFile = File(...)):
             else:
                 result = parse_old_usis_schedule_pdf(pdf, cursor=cursor)
 
-        if conn:
-            conn.close()
-
         total_courses = sum(len(v) for v in result.get('schedule', {}).values())
         if total_courses == 0:
             raise HTTPException(
@@ -727,9 +731,14 @@ def parse_student_schedule_endpoint(file: UploadFile = File(...)):
         return result
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f'PDF ayrıştırılırken hata oluştu: {str(e)}')
+    except (PdfminerException, PSException) as exc:
+        raise HTTPException(status_code=400, detail=INVALID_PDF_DETAIL) from exc
+    except Exception as exc:
+        logger.exception('Ders programı PDF ayrıştırıcısı çalıştırılamadı.')
+        raise HTTPException(status_code=500, detail='Ders programı işlenirken bir sunucu hatası oluştu.') from exc
     finally:
+        if conn:
+            conn.close()
         if os.path.exists(tmp_path):
             try:
                 os.remove(tmp_path)
@@ -1296,8 +1305,11 @@ def parse_transcript(file: UploadFile = File(...)):
         }
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f'Transkript okunurken hata: {str(e)}')
+    except (PdfminerException, PSException) as exc:
+        raise HTTPException(status_code=400, detail=INVALID_PDF_DETAIL) from exc
+    except Exception as exc:
+        logger.exception('Transkript PDF ayrıştırıcısı çalıştırılamadı.')
+        raise HTTPException(status_code=500, detail='Transkript işlenirken bir sunucu hatası oluştu.') from exc
     finally:
         # KVKK Güvencesi: Hata veya bağlantı kopması (CancelledError) durumunda bile geçici PDF dosyasını kesin imha et
         if os.path.exists(tmp_path):
@@ -1403,7 +1415,10 @@ def upsert_uygun_musun_profile(room_code: str, payload: Dict[str, Any] = Body(..
 
 @app.get('/api/uygun-musun/vapid-public-key')
 def get_uygun_musun_vapid_key():
-    return {'public_key': uygun_musun_store.VAPID_PUBLIC_KEY}
+    public_key = uygun_musun_store.get_vapid_public_key()
+    if not public_key:
+        raise HTTPException(status_code=503, detail='Web Push bildirimleri şu anda kullanılamıyor.')
+    return {'public_key': public_key}
 
 
 @app.post('/api/uygun-musun/room/{room_code}/status')
@@ -1574,6 +1589,7 @@ def subscribe_push(room_code: str, payload: Dict[str, Any] = Body(...)):
     sub = payload.get('subscription')
     if not profile_id or not sub or not isinstance(sub, dict):
         raise HTTPException(status_code=400, detail='profile_id ve subscription zorunludur.')
+    get_uygun_musun_vapid_key()
     try:
         return uygun_musun_store.save_push_subscription(room_code, profile_id, sub)
     except Exception as e:
@@ -1597,6 +1613,7 @@ def test_push_notification(room_code: str, payload: Dict[str, Any] = Body(...)):
     profile_id = str(payload.get('profile_id') or '').strip()
     if not profile_id:
         raise HTTPException(status_code=400, detail='profile_id zorunludur.')
+    get_uygun_musun_vapid_key()
     try:
         room = uygun_musun_store.get_room(room_code)
         sender_obj = next((p for p in room.get('profiles', []) if p.get('id') == profile_id), None)
@@ -1633,12 +1650,17 @@ def sync_save_endpoint(payload: Dict[str, Any] = Body(...)):
 
     try:
         return uygun_musun_store.save_sync_account(student_id, pin, data)
+    except SyncBackupUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except SyncPinThrottled as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     except PermissionError as pe:
         raise HTTPException(status_code=401, detail=str(pe))
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f'Yedekleme hatası: {str(e)}')
+    except Exception as exc:
+        logger.exception('Bulut yedeği kaydedilemedi.')
+        raise HTTPException(status_code=500, detail='Bulut yedeği kaydedilemedi.') from exc
 
 
 @app.post('/api/sync/load')
@@ -1651,12 +1673,17 @@ def sync_load_endpoint(payload: Dict[str, Any] = Body(...)):
 
     try:
         return uygun_musun_store.load_sync_account(student_id, pin)
+    except SyncBackupUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except SyncPinThrottled as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     except KeyError as ke:
         raise HTTPException(status_code=404, detail=str(ke))
     except PermissionError as pe:
         raise HTTPException(status_code=401, detail=str(pe))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f'Geri yükleme hatası: {str(e)}')
+    except Exception as exc:
+        logger.exception('Bulut yedeği geri yüklenemedi.')
+        raise HTTPException(status_code=500, detail='Bulut yedeği geri yüklenemedi.') from exc
 
 
 @app.post('/api/sync/transfer/create')

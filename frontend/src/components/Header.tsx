@@ -19,6 +19,15 @@ const WHATS_NEW_STORAGE_KEY = 'ytudostun_whats_new_v2_5_seen';
 const PWA_ACTIVE_TAB_KEY = 'ytu_pwa_active_tab';
 const PWA_BOOTED_SESSION_KEY = 'ytu_pwa_booted';
 
+const MODULE_LINKS = [
+  { href: '/', label: 'Tekli Program', icon: Calendar },
+  { href: '/uygun-musun', label: 'Uygun Musun?', icon: Radio, isNew: true },
+  { href: '/agno', label: 'AGNO Hesapla', icon: Calculator },
+  { href: '/harf-notu', label: 'Harf Notu', icon: Award, isNew: true },
+  { href: '/devamsizlik', label: 'Devamsızlık Takibi', icon: ShieldCheck },
+  { href: '/planlama', label: 'Akademik Planlama', icon: Compass },
+];
+
 const TAB_TITLES: Record<string, string> = {
   '/': 'YTÜ Dostun',
   '/ortak': 'Ortak Saatler',
@@ -40,12 +49,66 @@ export default function Header() {
   const moreRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const dialogTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const moduleRailRef = useRef<HTMLDivElement>(null);
   const [isDeviceSyncOpen, setIsDeviceSyncOpen] = useState(false);
   const [storedTheme, setStoredTheme, isThemeMounted] = useLocalStorageState<ThemeId>(
     THEME_STORAGE_KEY,
     DEFAULT_THEME_ID
   );
   const activeTheme: ThemeId = isValidThemeId(storedTheme) ? storedTheme : DEFAULT_THEME_ID;
+  const modulePath = pathname === '/ortak' ? '/uygun-musun' : pathname;
+  const hideHeader = pathname === '/stats' || pathname.startsWith('/uygun-musun-');
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const updateHeaderHeight = () => {
+      root.style.setProperty('--site-header-height', `${header.offsetHeight}px`);
+    };
+    updateHeaderHeight();
+    const observer = new ResizeObserver(updateHeaderHeight);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--site-header-height');
+    };
+  }, [hideHeader]);
+
+  useEffect(() => {
+    const rail = moduleRailRef.current;
+    if (!rail) return;
+
+    const updateEdges = () => {
+      rail.toggleAttribute('data-scroll-start', rail.scrollLeft > 1);
+      rail.toggleAttribute('data-scroll-end', rail.scrollWidth - rail.clientWidth - rail.scrollLeft > 1);
+    };
+
+    const revealActiveModule = () => {
+      const active = rail.querySelector('[aria-current="page"]');
+      if (active && rail.scrollWidth > rail.clientWidth) {
+        const strip = rail.getBoundingClientRect();
+        const tab = active.getBoundingClientRect();
+        const inset = 12;
+        if (tab.left < strip.left + inset) {
+          rail.scrollLeft += tab.left - strip.left - inset;
+        } else if (tab.right > strip.right - inset) {
+          rail.scrollLeft += tab.right - strip.right + inset;
+        }
+      }
+      updateEdges();
+    };
+
+    revealActiveModule();
+    rail.addEventListener('scroll', updateEdges, { passive: true });
+    const resizeObserver = new ResizeObserver(revealActiveModule);
+    resizeObserver.observe(rail);
+    return () => {
+      resizeObserver.disconnect();
+      rail.removeEventListener('scroll', updateEdges);
+    };
+  }, [modulePath, activeTheme]);
 
   useEffect(() => {
     if (!isThemeMounted) return;
@@ -182,17 +245,12 @@ export default function Header() {
     } catch {}
   };
 
-  if (pathname === '/stats' || pathname.startsWith('/uygun-musun-')) return null;
-  const isSingle = pathname === '/';
-  const isAgno = pathname === '/agno';
-  const isHarfNotu = pathname === '/harf-notu';
-  const isDevamsizlik = pathname === '/devamsizlik';
-  const isPlanlama = pathname === '/planlama';
-  const isUygunMusun = pathname === '/uygun-musun' || pathname === '/ortak';
+  if (hideHeader) return null;
 
   return (
     <>
       <header
+        ref={headerRef}
         className="sticky top-0 z-50 no-print transition-colors"
         style={{
           backgroundColor: 'var(--bg-header)',
@@ -201,31 +259,32 @@ export default function Header() {
       >
         {/* Satır 1: Marka Üst Çubuğu + Yardımcı Araçlar (Cihaz Eşle & Yenilikler) */}
         <div className="border-b" style={{ borderColor: 'var(--header-border)' }}>
-          <div className="max-w-[1400px] mx-auto px-4 sm:px-5 h-[60px] flex items-center justify-between gap-3">
+          <div className="max-w-[1400px] mx-auto px-3 md:px-5 h-14 md:h-[60px] flex items-center justify-between gap-2 md:gap-3">
             {/* Logo */}
             <Link
               href="/"
+              aria-label="YTÜ Dostun ana sayfası"
               onClick={() => handleTabNavClick('/')}
-              className="flex items-center space-x-3 text-left group cursor-pointer focus:outline-none shrink-0"
+              className="flex min-h-11 min-w-0 items-center gap-2.5 text-left group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 md:gap-3"
             >
               <div
-                className="w-9 h-9 rounded flex items-center justify-center shadow-2xs transition-colors border border-white/20"
+                className="size-9 shrink-0 rounded flex items-center justify-center shadow-2xs transition-colors border border-white/20"
                 style={{
                   backgroundColor: 'var(--header-logo-bg)',
                   color: 'var(--header-logo-fg)'
                 }}
               >
-                <GraduationCap className="w-5 h-5" />
+                <GraduationCap aria-hidden="true" className="size-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
                   <h1
-                    className="text-sm sm:text-base font-bold tracking-tight transition-colors flex items-center gap-1.5"
+                    className="text-base font-bold tracking-tight transition-colors flex items-center gap-1.5 whitespace-nowrap"
                     style={{ color: 'var(--header-text)' }}
                   >
                     <span>YTÜ Dostun</span>
                     <span
-                      className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded border"
+                      className="hidden text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded border md:inline"
                       style={{
                         backgroundColor: 'var(--header-pill-bg)',
                         borderColor: 'var(--header-border)',
@@ -236,7 +295,7 @@ export default function Header() {
                     </span>
                   </h1>
                 </div>
-                <p className="text-[11px] font-medium" style={{ color: 'var(--header-muted)' }}>
+                <p className="hidden text-[11px] font-medium whitespace-nowrap min-[360px]:block" style={{ color: 'var(--header-muted)' }}>
                   Ders &amp; Not Yönetimi
                 </p>
               </div>
@@ -348,7 +407,7 @@ export default function Header() {
           </div>
         </div>
 
-        {/* Satır 2: İkincil Modül Navigasyonu (Kaydırma çubuğu olmadan 6 sade sekme) */}
+        {/* Satır 2: Modül sekmeleri */}
         <nav
           aria-label="Ana Modüller"
           className="border-b transition-colors"
@@ -357,78 +416,28 @@ export default function Header() {
             borderColor: 'var(--header-border)'
           }}
         >
-          <div className="max-w-[1400px] mx-auto px-3 sm:px-5 flex flex-wrap items-center gap-1 sm:gap-2 min-h-[44px] py-1 sm:py-0">
-            <Link
-              href="/"
-              onClick={() => handleTabNavClick('/')}
-              className={`subnav-tab px-2.5 sm:px-3 h-9 sm:h-[44px] text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                isSingle ? 'subnav-tab-active' : ''
-              }`}
-            >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Tekli Program</span>
-            </Link>
-
-            <Link
-              href="/uygun-musun"
-              onClick={() => handleTabNavClick('/uygun-musun')}
-              className={`subnav-tab px-2.5 sm:px-3 h-9 sm:h-[44px] text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                isUygunMusun ? 'subnav-tab-active' : ''
-              }`}
-            >
-              <Radio className={`w-3.5 h-3.5 ${isUygunMusun ? 'animate-pulse' : ''}`} />
-              <span>Uygun Musun?</span>
-              <span className="nav-new-badge text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded leading-none">
-                Yeni
-              </span>
-            </Link>
-
-            <Link
-              href="/agno"
-              onClick={() => handleTabNavClick('/agno')}
-              className={`subnav-tab px-2.5 sm:px-3 h-9 sm:h-[44px] text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                isAgno ? 'subnav-tab-active' : ''
-              }`}
-            >
-              <Calculator className="w-3.5 h-3.5" />
-              <span>AGNO Hesapla</span>
-            </Link>
-
-            <Link
-              href="/harf-notu"
-              onClick={() => handleTabNavClick('/harf-notu')}
-              className={`subnav-tab px-2.5 sm:px-3 h-9 sm:h-[44px] text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                isHarfNotu ? 'subnav-tab-active' : ''
-              }`}
-            >
-              <Award className="w-3.5 h-3.5" />
-              <span>Harf Notu</span>
-              <span className="nav-new-badge text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded leading-none">
-                Yeni
-              </span>
-            </Link>
-
-            <Link
-              href="/devamsizlik"
-              onClick={() => handleTabNavClick('/devamsizlik')}
-              className={`subnav-tab px-2.5 sm:px-3 h-9 sm:h-[44px] text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                isDevamsizlik ? 'subnav-tab-active' : ''
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Devamsızlık Takibi</span>
-            </Link>
-
-            <Link
-              href="/planlama"
-              onClick={() => handleTabNavClick('/planlama')}
-              className={`subnav-tab px-2.5 sm:px-3 h-9 sm:h-[44px] text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                isPlanlama ? 'subnav-tab-active' : ''
-              }`}
-            >
-              <Compass className="w-3.5 h-3.5" />
-              <span>Akademik Planlama</span>
-            </Link>
+          <div
+            ref={moduleRailRef}
+            className="module-nav-rail mx-auto flex min-h-11 max-w-[1400px] items-center gap-1 px-3 md:flex-wrap md:gap-2 md:px-5"
+          >
+            {MODULE_LINKS.map(({ href, label, icon: Icon, isNew }) => {
+              const isActive = href === modulePath;
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => handleTabNavClick(href)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={'subnav-tab flex h-11 min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 md:min-h-0 ' + (isActive ? 'subnav-tab-active' : '')}
+                >
+                  <Icon aria-hidden="true" className="size-3.5" />
+                  <span>{label}</span>
+                  {isNew && (
+                    <span className="nav-new-badge hidden text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded leading-none md:inline">Yeni</span>
+                  )}
+                </Link>
+              );
+            })}
           </div>
         </nav>
       </header>

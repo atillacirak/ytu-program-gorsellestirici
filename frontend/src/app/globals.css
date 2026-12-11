@@ -284,6 +284,133 @@ header .subnav-tab:hover {
   color: #0f172a;
 }
 
+@media (width < 48rem) {
+  header .module-nav-rail {
+    --nav-fade-start: 0px;
+    --nav-fade-end: 0px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    scroll-padding-inline: 12px;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--nav-fade-start),
+      black calc(100% - var(--nav-fade-end)),
+      transparent
+    );
+  }
+
+  header .module-nav-rail[data-scroll-start] {
+    --nav-fade-start: 12px;
+  }
+
+  header .module-nav-rail[data-scroll-end] {
+    --nav-fade-end: 12px;
+  }
+
+  :root[data-theme="classic"] header .module-nav-rail .subnav-tab {
+    margin-block: 0;
+  }
+
+  .schedule-heading-icon,
+  .schedule-upload-icon {
+    border-color: var(--border-strong);
+    border-radius: var(--radius-btn);
+    background-color: var(--accent-tint);
+    color: var(--accent-primary);
+  }
+
+  .mobile-schedule-view,
+  .mobile-schedule-actions,
+  .plan-semester-select,
+  .plan-actions-toggle {
+    border-color: var(--border-strong);
+    border-radius: var(--radius-btn);
+    color: var(--accent-primary);
+    outline-color: var(--accent-primary);
+  }
+
+  .mobile-schedule-view,
+  .mobile-schedule-actions[aria-expanded="true"],
+  .plan-semester-select,
+  .plan-actions-toggle[aria-expanded="true"] {
+    background-color: var(--accent-tint);
+  }
+
+  .mobile-schedule-actions,
+  .plan-actions-toggle,
+  .schedule-upload-icon {
+    background-color: var(--bg-surface);
+  }
+
+  .schedule-upload-area {
+    padding: 10px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-card);
+    background-color: var(--accent-tint);
+  }
+
+  .schedule-upload-area[data-dragging] {
+    border-color: var(--accent-primary);
+  }
+
+  .plan-actions-panel {
+    position: absolute;
+    inset: 100% 0 auto;
+    max-height: calc(100dvh - var(--site-header-height, 102px) - 4rem);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    border-block: 1px solid var(--border-default);
+    background-color: var(--bg-surface);
+    box-shadow: var(--shadow-elevated);
+  }
+
+  .plan-semester-courses {
+    scroll-margin-top: calc(var(--site-header-height, 102px) + 4rem);
+  }
+
+  .mobile-grade-icon,
+  .mobile-grade-secondary,
+  .mobile-grade-disclosure {
+    border-color: var(--border-default);
+    border-radius: var(--radius-btn);
+    background-color: var(--bg-surface);
+    color: var(--accent-primary);
+  }
+
+  .mobile-grade-icon,
+  .mobile-grade-secondary[aria-expanded="true"],
+  .mobile-grade-disclosure[aria-expanded="true"] {
+    background-color: var(--accent-tint);
+  }
+
+  .mobile-grade-result {
+    align-items: center;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-card);
+    background-color: var(--accent-tint);
+    color: var(--text-primary);
+  }
+
+  .mobile-grade-result-highlight {
+    border-inline-start: 1px solid var(--border-strong);
+    color: var(--accent-primary);
+  }
+
+  .mobile-grade-input {
+    border-color: var(--border-default);
+    border-radius: var(--radius-input);
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+  }
+
+  .mobile-grade-input:focus-visible {
+    border-color: var(--accent-primary);
+    outline: 1px solid var(--accent-primary);
+  }
+}
+
 /* ─── Deep Component & Surface Design Language Rules (Only Nordic Yellow & CampusKit) ─── */
 :root[data-theme="nordic-yellow"] :is(.min-h-screen.bg-slate-50, .min-h-screen.bg-\[\#f8fafc\]),
 :root[data-theme="campuskit"] :is(.min-h-screen.bg-slate-50, .min-h-screen.bg-\[\#f8fafc\]) {

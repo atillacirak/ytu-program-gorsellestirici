@@ -355,10 +355,10 @@ Platform 9 ana modülden (8 genel + 1 özel ikili modül) ve bunları destekleye
 - **Akıllı Cihaz Tespiti:**
   - **Bilgisayarda Açıldığında:** Tek tıkla WhatsApp Web tarzı tek kullanımlık 6 haneli kod ve dinamik SVG **QR Kod** üretir (5 dakika TTL).
   - **Telefonda Açıldığında:** Telefon kamerasıyla QR okutulduğunda (`/uygun-musun?sync=KOD`) tüm program ve lobiler anında telefona çekilir; alternatif olarak 6 haneli kod girilebilir.
-- **Kalıcı Bulut Yedekleme:** Yeni OBS PDF'inden otomatik okunan Öğrenci Numarası ve 4 haneli PIN şifresi ile veriler SQLite WAL veritabanında tuzlanmış (salted SHA-256) olarak güvenle saklanır ve herhangi bir cihazdan geri çağrılabilir.
+- **Kalıcı Bulut Yedekleme:** Öğrenci numarası ve PIN ile ders programı, Harf Notu profilleri ve senaryolar dahil desteklenen veriler geri yüklenebilir. SQLite, yedek içeriğini AES-256-GCM ile şifreli saklar. PIN doğrulayıcıları rastgele tuz ve sunucu anahtarıyla güçlendirilmiş scrypt kullanır. Beş hatalı deneme, hesabın PIN işlemlerini 15 dakikalık pencere dolana kadar sınırlar.
 - **Backend Mimarisi:**
   - `backend/uygun_musun_store.py`: SQLite WAL modunda `uygun_musun.db` (`rooms` ve `push_subscriptions` tabloları).
-  - VAPID Anahtarları: `backend/vapid_private_key.pem` ve `backend/vapid_public_key.pem`.
+  - Web Push açık anahtarı, `VAPID_PRIVATE_KEY_FILE` ile belirtilen P-256 özel anahtarından türetilir.
   - Servis İşçisi (Service Worker): `frontend/worker/index.ts` -> `@ducanh2912/next-pwa` ile derlenir (`sw.js`).
   - API Uç Noktaları:
     - `GET /api/uygun-musun/vapid-public-key`: VAPID açık anahtarını döner.
@@ -457,7 +457,17 @@ STATS_BASE_GENERATED_PREP=131
 STATS_BASE_DEVAMSIZLIK_VISITS=0
 STATS_BASE_PLANLAMA_VISITS=0
 STATS_BASE_HARF_NOTU_VISITS=0
+
+# Bulut yedekleme için bir kez üretilen 32 baytlık Base64 anahtar
+SYNC_BACKUP_KEY=
+
+# Depo dışında, yalnızca servis kullanıcısının okuyabildiği P-256 PEM
+VAPID_PRIVATE_KEY_FILE=/path/to/secrets/web-push.pem
 ```
+
+Bulut yedekleme anahtarını `openssl rand -base64 32` ile bir kez üret ve sunucunun gizli yapılandırmasında sakla. Aynı veritabanını kullanan süreçler aynı anahtarı kullanmalıdır. Uygun anahtar eksikse PIN’li yedekleme ve geri yükleme `503` döndürür. Doğru anahtarla ilk başlatma, mevcut düz yedekleri ve PIN doğrulayıcılarını tek işlemde yeni biçime taşır. Eski veritabanı kopyaları daha önceki düz verileri içerebilir.
+
+Web Push için yeni bir P-256 PEM dosyası üret, izinlerini `0600` yap ve `VAPID_PRIVATE_KEY_FILE` üzerinden bağla. Anahtar değişiminden sonra kullanıcılar “Bildirimleri Etkinleştir” üzerinden yeni anahtarla abone olabilir. Canlıda daha önce Git’e giren anahtar kullanılıyorsa yeni bir anahtarla değiştir.
 
 #### Frontend Ortam Değişkenleri (`frontend/.env.local`):
 ```env

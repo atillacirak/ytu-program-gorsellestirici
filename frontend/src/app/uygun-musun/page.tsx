@@ -61,8 +61,10 @@ import {
 } from '../../utils/uygunMusunEngine';
 import { extractMetadataFromPngArrayBuffer } from '../../utils/pngMetadata';
 import { parseScheduleImageWithOcr } from '../../utils/pngOcrParser';
+import { restoreHarfNotuBackup } from '../../utils/harfNotuSync';
 import {
   getNotificationPermission,
+  hasCurrentPushSubscription,
   isPushNotificationSupported,
   subscribeToPush,
   sendTestPush,
@@ -285,7 +287,8 @@ export default function UygunMusunLobbyPage() {
                 localStorage.setItem('ytu_saved_lobbies_v1', JSON.stringify(mergedArr));
               } catch {}
             }
-            showToast(`Cihaz eşlendi! ${d.payload.student_name || 'Program'} başarıyla aktarıldı 🎉`);
+            restoreHarfNotuBackup(localStorage, d.payload.harf_notu);
+            showToast('Cihaz eşlendi. Veriler bu cihaza aktarıldı.');
             window.history.replaceState({}, '', window.location.pathname);
             setTimeout(() => window.location.reload(), 1200);
           }
@@ -496,9 +499,8 @@ export default function UygunMusunLobbyPage() {
     const perm = getNotificationPermission();
     setPushPermission(perm);
     if (supported && perm === 'granted') {
-      navigator.serviceWorker?.ready
-        .then((reg) => reg.pushManager.getSubscription())
-        .then((sub) => setPushSubscribed(Boolean(sub)))
+      hasCurrentPushSubscription(API_BASE)
+        .then(setPushSubscribed)
         .catch(() => {});
     }
   }, [activeRoomCode, viewMode]);
@@ -1113,36 +1115,39 @@ export default function UygunMusunLobbyPage() {
       )}
 
       {/* ANA İÇERİK */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 pt-5 space-y-5">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-3 px-3 pt-3 md:space-y-5 md:px-4 md:pt-5">
         {/* Mod Seçici: Canlı Lobi vs Ortak Boş Saatler */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl p-2 shadow-2xs">
-          <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs md:p-2">
+          <div className="grid w-full grid-cols-2 gap-1.5 md:flex md:w-auto md:flex-wrap md:items-center">
             <button
               type="button"
+              aria-pressed={uygunSection === 'lobby'}
               onClick={() => setUygunSection('lobby')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-colors md:min-h-0 md:px-3.5 ${
                 uygunSection === 'lobby'
                   ? 'bg-[#0c3f79] text-white shadow-2xs'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              <Radio className="w-3.5 h-3.5" />
-              <span>Canlı Arkadaş Lobisi</span>
+              <Radio aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="md:hidden">Lobiler</span>
+              <span className="hidden md:inline">Canlı Arkadaş Lobisi</span>
             </button>
             <button
               type="button"
+              aria-pressed={uygunSection === 'compare'}
               onClick={() => setUygunSection('compare')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-colors md:min-h-0 md:px-3.5 ${
                 uygunSection === 'compare'
                   ? 'bg-[#0c3f79] text-white shadow-2xs'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              <Users className="w-3.5 h-3.5" />
-              <span>Ortak Boş Saatler (Karşılaştır)</span>
+              <Users aria-hidden="true" className="size-3.5 shrink-0" />
+              <span>Ortak Boş Saatler<span className="hidden md:inline"> (Karşılaştır)</span></span>
             </button>
           </div>
-          <span className="text-[11px] text-slate-500 font-medium px-2 hidden sm:inline">
+          <span className="hidden px-2 text-[11px] font-medium text-slate-500 md:inline">
             {uygunSection === 'lobby'
               ? 'Anlık müsaitlik takibi ve grup nabzı'
               : 'Birden fazla PDF/PNG programı yükleyip ortak boş saatleri bul'}
@@ -1159,34 +1164,37 @@ export default function UygunMusunLobbyPage() {
             EKRAN 1: LOBİ KARŞILAMA MERKEZİ (HUB)
            ===================================================================== */}
         {viewMode === 'hub' && (
-          <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="space-y-3.5 animate-in fade-in duration-200 md:space-y-6">
             {/* Hero Kartı */}
-            <div className="rounded-3xl bg-linear-to-br from-[#0c3f79] via-[#0a3362] to-[#002855] text-white p-6 sm:p-8 shadow-lg border border-blue-900/40 relative overflow-hidden">
-              <div className="max-w-2xl space-y-3 relative z-10">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-amber-300 text-xs font-extrabold">
+            <div className="relative overflow-hidden rounded-xl border border-blue-900/40 bg-linear-to-br from-[#0c3f79] via-[#0a3362] to-[#002855] p-3 text-white shadow-lg md:rounded-3xl md:p-8">
+              <div className="relative z-10 max-w-2xl space-y-2 md:space-y-3">
+                <div className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-extrabold text-amber-300 md:inline-flex">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Kampüs Sosyal Müsaitlik Platformu</span>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
-                  Arkadaşlarınla Ne Zaman Buluşabileceğini Tek Tıkla Gör!
+                <h2 className="text-xl font-black leading-tight tracking-tight md:text-3xl">
+                  <span className="flex items-center gap-2 md:hidden"><Radio aria-hidden="true" className="size-5 text-amber-300" /> Uygun Musun?</span>
+                  <span className="hidden md:inline">Arkadaşlarınla Ne Zaman Buluşabileceğini Tek Tıkla Gör!</span>
                 </h2>
-                <p className="text-xs sm:text-sm text-blue-100/90 font-medium leading-relaxed">
+                <p className="text-xs font-medium leading-relaxed text-blue-100/90 md:hidden">Arkadaşlarınla ortak boş saatlerini bul.</p>
+                <p className="hidden text-sm font-medium leading-relaxed text-blue-100/90 md:block">
                   Kütüphane ekibini, yemek tayfanı veya proje grubunu kur; davet linkini paylaş.
                   Herkesin şu an hangi derste olduğunu, ne zaman boşa çıkacağını ve tüm grubun
                   ortak boş saatlerini canlı takip et.
                 </p>
 
-                <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div className="grid grid-cols-2 gap-2 pt-1 md:flex md:items-center md:gap-3 md:pt-2">
                   <button
                     type="button"
                     onClick={() => {
                       setWizardError(null);
                       setViewMode('create');
                     }}
-                    className="px-5 py-3.5 rounded-2xl bg-[#e7a240] hover:bg-amber-400 text-slate-950 text-sm font-black shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.99]"
+                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#e7a240] px-2 text-sm font-black text-slate-950 shadow-md transition-colors hover:bg-amber-400 md:gap-2 md:rounded-2xl md:px-5 md:py-3.5"
                   >
                     <Plus className="w-4 h-4 stroke-[2.5]" />
-                    <span>Yeni Grup Lobisi Kur</span>
+                    <span className="md:hidden">Lobi kur</span>
+                    <span className="hidden md:inline">Yeni Grup Lobisi Kur</span>
                   </button>
 
                   <button
@@ -1195,29 +1203,31 @@ export default function UygunMusunLobbyPage() {
                       setWizardError(null);
                       setViewMode('join');
                     }}
-                    className="px-5 py-3.5 rounded-2xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-sm font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/12 px-2 text-sm font-extrabold text-white transition-colors hover:bg-white/20 md:gap-2 md:rounded-2xl md:px-5 md:py-3.5"
                   >
                     <Link2 className="w-4 h-4 text-amber-300" />
-                    <span>Koda Sahip misin? Katıl</span>
+                    <span className="md:hidden">Kodla katıl</span>
+                    <span className="hidden md:inline">Koda Sahip misin? Katıl</span>
                   </button>
                 </div>
               </div>
             </div>
 
             {/* Kayıtlı Lobilerim Listesi */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
+            <div className="space-y-2 md:space-y-3">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Users className="w-4 h-4 text-[#0c3f79]" />
                   <h3 className="text-base font-black text-slate-900">
-                    Kayıtlı Lobilerim ({savedLobbies.length})
+                    <span className="md:hidden">Kayıtlı lobiler ({savedLobbies.length})</span>
+                    <span className="hidden md:inline">Kayıtlı Lobilerim ({savedLobbies.length})</span>
                   </h3>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setIsDeviceSyncOpen(true)}
-                    className="text-xs font-bold text-[#0c3f79] hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200/80 px-2.5 py-1 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-blue-200/80 bg-blue-50 px-2.5 text-xs font-bold text-[#0c3f79] transition-colors hover:bg-blue-100 md:min-h-0 md:py-1"
                     title="Bilgisayar veya telefonla programı eşle"
                   >
                     <Smartphone className="w-3.5 h-3.5 text-[#0c3f79]" />
@@ -1227,32 +1237,34 @@ export default function UygunMusunLobbyPage() {
                     <button
                       type="button"
                       onClick={fetchMyLobbiesSummary}
-                      className="text-xs font-extrabold text-[#0c3f79] hover:underline flex items-center gap-1 cursor-pointer"
+                      aria-label="Lobileri yenile"
+                      className="flex size-11 items-center justify-center gap-1 text-xs font-extrabold text-[#0c3f79] hover:underline md:h-auto md:w-auto"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Yenile</span>
+                      <span className="hidden md:inline">Yenile</span>
                     </button>
                   )}
                 </div>
               </div>
 
               {savedLobbies.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center space-y-3">
-                  <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#0c3f79] flex items-center justify-center mx-auto">
+                <div className="space-y-2.5 rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-center md:space-y-3 md:p-8">
+                  <div className="mx-auto flex size-9 items-center justify-center rounded-xl bg-blue-50 text-[#0c3f79] md:size-12 md:rounded-2xl">
                     <Users className="w-6 h-6" />
                   </div>
                   <div className="space-y-1">
                     <h4 className="text-sm font-black text-slate-900">
                       Henüz Bir Lobiye Katılmadın
                     </h4>
-                    <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    <p className="mx-auto max-w-md text-xs text-slate-500 md:hidden">Bir lobi kur veya arkadaşının gönderdiği kodla katıl.</p>
+                    <p className="mx-auto hidden max-w-md text-xs text-slate-500 md:block">
                       30 saniyede kendi arkadaş lobini kurup linkini paylaşabilir veya arkadaşının
                       gönderdiği 6 haneli kodla mevcut bir lobiye katılabilirsin.
                     </p>
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-3.5">
                   {savedLobbies.map((item) => {
                     const summary = lobbySummaries[item.room_code];
                     const title = summary?.title || item.title;
@@ -1268,7 +1280,7 @@ export default function UygunMusunLobbyPage() {
                     return (
                       <div
                         key={item.room_code}
-                        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs hover:border-[#0c3f79]/50 hover:shadow-md transition-all flex flex-col justify-between gap-4"
+                        className="flex flex-col justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs transition-colors hover:border-[#0c3f79]/50 md:gap-4 md:p-4"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -1297,37 +1309,40 @@ export default function UygunMusunLobbyPage() {
                                 {memberCount > 1 && (
                                   <button
                                     type="button"
+                                    aria-label="Gruptan çık ve liderliği devret"
                                     title="Gruptan Çık (Liderliği Devret)"
                                     onClick={() =>
                                       handleLeaveRoom(item.room_code, item.my_profile_id, title)
                                     }
-                                    className="px-2 py-1 rounded-lg text-[11px] font-extrabold text-slate-500 hover:text-slate-800 hover:bg-slate-100 flex items-center gap-1 transition-colors cursor-pointer"
+                                    className="flex size-11 items-center justify-center gap-1 rounded-lg text-[11px] font-extrabold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 md:h-auto md:w-auto md:px-2 md:py-1"
                                   >
                                     <LogOut className="w-3.5 h-3.5" />
-                                    <span>Çık</span>
+                                    <span className="hidden md:inline">Çık</span>
                                   </button>
                                 )}
                                 <button
                                   type="button"
+                                  aria-label="Grubu kapat"
                                   title="Grubu Tamamen Kapat"
                                   onClick={() => handleCloseRoom(item.room_code, title)}
-                                  className="px-2 py-1 rounded-lg text-[11px] font-extrabold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 flex items-center gap-1 transition-colors cursor-pointer"
+                                  className="flex size-11 items-center justify-center gap-1 rounded-lg border border-transparent text-[11px] font-extrabold text-rose-600 transition-colors hover:border-rose-200 hover:bg-rose-50 md:h-auto md:w-auto md:px-2 md:py-1"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
-                                  <span>Grubu Kapat</span>
+                                  <span className="hidden md:inline">Grubu Kapat</span>
                                 </button>
                               </>
                             ) : (
                               <button
                                 type="button"
+                                aria-label="Gruptan çık"
                                 title="Gruptan Çık"
                                 onClick={() =>
                                   handleLeaveRoom(item.room_code, item.my_profile_id, title)
                                 }
-                                className="px-2 py-1 rounded-lg text-[11px] font-extrabold text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 flex items-center gap-1 transition-colors cursor-pointer"
+                                className="flex size-11 items-center justify-center gap-1 rounded-lg border border-transparent text-[11px] font-extrabold text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 md:h-auto md:w-auto md:px-2 md:py-1"
                               >
                                 <LogOut className="w-3.5 h-3.5" />
-                                <span>Gruptan Çık</span>
+                                <span className="hidden md:inline">Gruptan Çık</span>
                               </button>
                             )}
                           </div>
@@ -1335,7 +1350,7 @@ export default function UygunMusunLobbyPage() {
 
                         {/* Üye Avatarları */}
                         {members.length > 0 && (
-                          <div className="flex items-center gap-1.5 flex-wrap">
+                          <div className="hidden flex-wrap items-center gap-1.5 md:flex">
                             {members.map((m) => (
                               <span
                                 key={m.id}
@@ -1358,7 +1373,7 @@ export default function UygunMusunLobbyPage() {
                               setActiveRoomCode(item.room_code);
                               setViewMode('room');
                             }}
-                            className="flex-1 py-2.5 px-4 rounded-xl bg-[#0c3f79] hover:bg-[#002855] text-white text-xs font-black flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0c3f79] px-3 text-xs font-black text-white transition-colors hover:bg-[#002855] md:min-h-0 md:px-4 md:py-2.5"
                           >
                             <span>Lobiye Gir</span>
                             <ChevronRight className="w-4 h-4" />
@@ -1367,7 +1382,7 @@ export default function UygunMusunLobbyPage() {
                           <button
                             type="button"
                             onClick={() => handleQuickNativeShare(item.room_code, title)}
-                            className="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer"
+                            className="flex min-h-11 items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-extrabold text-amber-950 transition-colors hover:bg-amber-100 md:min-h-0 md:py-2.5"
                           >
                             <Share2 className="w-3.5 h-3.5 text-amber-700" />
                             <span>Paylaş</span>

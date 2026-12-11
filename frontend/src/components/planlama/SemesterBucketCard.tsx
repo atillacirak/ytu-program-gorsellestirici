@@ -358,7 +358,7 @@ export const SemesterBucketCard = React.memo(function SemesterBucketCard({
                 </div>
 
                 {/* Course Action Buttons */}
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex shrink-0 items-center gap-1 self-center md:self-auto">
                   {isMovedFromDefault && !course.uid.startsWith('custom-') && (
                     <button
                       onClick={() => onReturnCourseToDefault(course, bucket.id)}
@@ -387,7 +387,7 @@ export const SemesterBucketCard = React.memo(function SemesterBucketCard({
 
                   <button
                     onClick={() => onOpenMoveModal(course, bucket.id)}
-                    className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-[#0c3f79] text-slate-700 hover:text-white text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer"
+                    className="flex min-h-11 items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-700 transition-colors hover:bg-[#0c3f79] hover:text-white md:min-h-0"
                     title="Başka bir yarıyıla veya Yaz Okulu'na taşı"
                   >
                     <ArrowRightLeft className="w-3 h-3" />

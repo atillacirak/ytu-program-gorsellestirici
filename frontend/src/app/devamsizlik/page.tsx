@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  Plus, Trash2, BookOpen, Upload, RefreshCw, Calendar, ShieldCheck, Check, X, CalendarDays, Coffee, ChevronLeft, ChevronRight, Copy
+  Plus, Trash2, BookOpen, Upload, RefreshCw, Calendar, ShieldCheck, Check, X, CalendarDays, Coffee, ChevronLeft, ChevronRight, ChevronDown, Copy
 } from 'lucide-react';
 import { extractMetadataFromPngArrayBuffer } from '../../utils/pngMetadata';
 
@@ -187,7 +187,7 @@ const CalendarModal = ({
         key={d}
         disabled={!isCourseDay}
         onClick={() => toggleLocalRecord(recordKey)}
-        className={`h-14 rounded-xl flex items-center justify-center ${cellClass}`}
+        className={`flex h-11 items-center justify-center rounded-lg sm:h-14 ${cellClass}`}
       >
         {content}
       </button>
@@ -212,7 +212,7 @@ const CalendarModal = ({
           </button>
         </div>
         
-        <div className="p-5 overflow-y-auto flex-1 bg-white">
+        <div className="flex-1 overflow-y-auto bg-white p-2.5 sm:p-5">
           <div className="space-y-4">
             <div className="flex items-center justify-between px-2">
               <button 
@@ -238,10 +238,10 @@ const CalendarModal = ({
               </button>
             </div>
             <div>
-              <div className="grid grid-cols-7 gap-2 mb-2 text-center text-xs font-bold text-slate-400 uppercase">
+              <div className="mb-2 grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-400 uppercase sm:gap-2">
                 <div>Pzt</div><div>Sal</div><div>Çar</div><div>Per</div><div>Cum</div><div>Cmt</div><div>Paz</div>
               </div>
-              <div className="grid grid-cols-7 gap-2">
+              <div className="grid grid-cols-7 gap-1 sm:gap-2">
                 {cells}
               </div>
             </div>
@@ -267,6 +267,8 @@ const CalendarModal = ({
 };
 
 export default function AbsencePage() {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
   const [courses, setCourses] = useState<AbsenceCourse[]>([]);
   const [settings, setSettings] = useState<AbsenceSettings>(DEFAULT_SETTINGS);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -347,7 +349,8 @@ export default function AbsencePage() {
       frequency: 1,
       frequencyOffset: 0
     };
-    setCourses([...courses, newCourse]);
+    setCourses((previous) => [...previous, newCourse]);
+    setEditingCourseId(newCourse.id);
   };
 
   const duplicateCourse = (course: AbsenceCourse) => {
@@ -548,9 +551,15 @@ export default function AbsencePage() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 font-sans pb-20 relative">
-      <main className="max-w-4xl mx-auto px-4 py-8">
+      <main className="mx-auto max-w-4xl px-3 py-3 md:px-4 md:py-8">
+        <h1 className="mb-3 flex items-center gap-2 text-xl font-bold md:hidden">
+          <span className="mobile-grade-icon flex size-9 items-center justify-center">
+            <ShieldCheck aria-hidden="true" className="size-5" />
+          </span>
+          Devamsızlık Takibi
+        </h1>
         
-        <div className="theme-info-banner bg-blue-50 border border-blue-100 rounded-xl p-3 flex gap-2 mb-5 text-blue-900 shadow-sm items-start">
+        <div className="theme-info-banner mb-5 hidden items-start gap-2 rounded-xl border border-blue-100 bg-blue-50 p-3 text-blue-900 shadow-sm md:flex">
           <ShieldCheck className="theme-info-icon w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
           <div className="text-xs">
             <p className="theme-info-title font-bold text-blue-800 mb-0.5">Verileriniz Güvende!</p>
@@ -560,13 +569,14 @@ export default function AbsencePage() {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-4 mb-5 flex flex-wrap gap-6 items-end justify-between">
-          <div className="flex flex-wrap gap-4">
+        <div className="mb-3 flex flex-col gap-2 rounded-xl border border-slate-200/60 bg-white p-3 shadow-sm md:mb-5 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-6 md:p-4">
+          <div id="absence-period-settings" className={`${settingsOpen ? 'flex' : 'hidden'} order-2 flex-wrap gap-4 rounded-lg border border-slate-200 p-2 md:order-0 md:flex md:border-0 md:p-0`}>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wider">
+              <label htmlFor="absence-period-start" className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wider">
                 Dönem Başlangıcı
               </label>
               <input 
+                id="absence-period-start"
                 type="date" 
                 value={settings.semesterStartDate || ''}
                 onChange={e => setSettings({...settings, semesterStartDate: e.target.value})}
@@ -574,10 +584,11 @@ export default function AbsencePage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wider">
+              <label htmlFor="absence-period-weeks" className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wider">
                 Varsayılan Hafta
               </label>
               <input 
+                id="absence-period-weeks"
                 type="number" 
                 value={settings.totalWeeks}
                 onChange={e => handleGlobalWeeksChange(parseInt(e.target.value) || 13)}
@@ -585,10 +596,11 @@ export default function AbsencePage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wider">
+              <label htmlFor="absence-period-percent" className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wider">
                 Zorunluluk (%)
               </label>
               <input 
+                id="absence-period-percent"
                 type="number" 
                 value={settings.defaultRequirementPercent}
                 onChange={e => setSettings({...settings, defaultRequirementPercent: parseInt(e.target.value) || 70})}
@@ -597,7 +609,7 @@ export default function AbsencePage() {
             </div>
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input 
               type="file" 
               accept=".pdf,.png,.jpg,.jpeg" 
@@ -608,43 +620,49 @@ export default function AbsencePage() {
             <button 
               onClick={() => scheduleInputRef.current?.click()}
               disabled={isUploadingSchedule}
-              className={`text-sm flex items-center gap-2 text-[#8a5611] bg-[#e7a240]/15 hover:bg-[#e7a240]/25 border border-[#e7a240]/30 px-4 py-2.5 rounded-xl transition-all font-medium ${isUploadingSchedule ? 'opacity-50 cursor-not-allowed' : ''}`}
+              className={`flex min-h-11 items-center gap-2 rounded-xl border border-[#e7a240]/30 bg-[#e7a240]/15 px-3 text-sm font-medium text-[#8a5611] hover:bg-[#e7a240]/25 ${isUploadingSchedule ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               {isUploadingSchedule ? <RefreshCw size={16} className="animate-spin" /> : <Upload size={16} />}
-              {isUploadingSchedule ? 'Okunuyor...' : 'Programdan Çek'}
+              {isUploadingSchedule ? 'Okunuyor…' : 'Programdan al'}
             </button>
             
             <button 
               onClick={addManualCourse}
-              className="text-sm flex items-center gap-2 text-white bg-[#0c3f79] hover:bg-[#00306a] px-4 py-2.5 rounded-xl transition-all shadow-sm font-medium"
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-[#0c3f79] px-3 text-sm font-medium text-white shadow-sm hover:bg-[#00306a]"
             >
               <Plus size={16} />
               Ders Ekle
             </button>
 
-            {courses.length > 0 && (
+          </div>
+          <button type="button" aria-expanded={settingsOpen} aria-controls="absence-period-settings" onClick={() => setSettingsOpen(!settingsOpen)} className="mobile-grade-disclosure order-1 flex min-h-11 items-center gap-2 border px-3 text-sm font-semibold md:hidden">
+            <Calendar aria-hidden="true" className="size-4" />
+            Dönem ayarları
+            <ChevronDown aria-hidden="true" className={`ml-auto size-4 ${settingsOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {courses.length > 0 && (
               <button 
                 onClick={() => {
                   if(confirm('Tüm devamsızlık kayıtlarınızı ve takvim verilerini tamamen silmek istediğinize emin misiniz? Bu işlem geri alınamaz.')) {
                     setCourses([]);
                   }
                 }}
-                className="flex items-center justify-center w-[42px] h-[42px] text-red-500 bg-red-50 hover:bg-red-100 hover:text-red-600 rounded-xl transition-all shadow-sm border border-red-200 shrink-0"
+                aria-label="Tüm kayıtları temizle"
+                className={`${settingsOpen ? 'flex' : 'hidden'} order-2 size-11 shrink-0 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 md:order-0 md:flex`}
                 title="Tüm Kayıtları Temizle"
               >
                 <Trash2 size={20} />
               </button>
-            )}
-          </div>
+          )}
         </div>
 
         {courses.length === 0 ? (
-          <div className="bg-white rounded-3xl shadow-sm border border-slate-200/60 p-12 text-center flex flex-col items-center justify-center">
-            <div className="w-20 h-20 bg-slate-50 rounded-2xl flex items-center justify-center mb-6 shadow-sm border border-slate-100">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/60 bg-white p-6 text-center shadow-sm md:p-12">
+            <div className="mb-3 flex size-12 items-center justify-center rounded-xl border border-slate-100 bg-slate-50 shadow-sm md:mb-6 md:size-20">
               <BookOpen size={32} className="text-slate-300" />
             </div>
             <h3 className="text-xl font-bold text-slate-700 mb-2">Devamsızlık Kaydınız Yok</h3>
-            <p className="text-slate-500 max-w-sm mx-auto mb-8">
+            <p className="mx-auto max-w-sm text-sm text-slate-500 md:mb-8">
               Kendi programınızı PDF/PNG olarak yükleyerek otomatik çekebilir veya elle ders ekleyerek hemen takibe başlayabilirsiniz.
             </p>
           </div>
@@ -679,8 +697,20 @@ export default function AbsencePage() {
 
               return (
                 <div key={course.id} className="bg-white rounded-2xl shadow-sm border border-slate-200/60 overflow-hidden flex flex-col transform translate-z-0">
-                  <div className="p-4 border-b border-slate-100 flex justify-between items-start gap-4">
-                    <div className="flex-1 space-y-3">
+                  <div className="p-3 pb-0 md:hidden">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <h3 className="min-w-0 break-words text-base font-bold text-slate-900">{course.name || 'İsimsiz ders'}</h3>
+                      <button type="button" aria-expanded={editingCourseId === course.id} aria-controls={`absence-course-${course.id}`} onClick={() => setEditingCourseId(editingCourseId === course.id ? null : course.id)} className="mobile-grade-secondary min-h-11 shrink-0 border px-2 text-xs font-semibold">
+                        Ders ayarları
+                      </button>
+                    </div>
+                    <div className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm ${statusBg} ${statusText}`} role="status">
+                      <strong>{remaining < 0 ? `Sınır ${Math.abs(remaining)} gün aşıldı` : remaining === 0 ? 'Devamsızlık sınırındasın' : `${remaining} gün hakkın kaldı`}</strong>
+                      <span className="shrink-0 text-xs">{currentAbsences} / {limit} gün</span>
+                    </div>
+                  </div>
+                  <div id={`absence-course-${course.id}`} className={`${editingCourseId === course.id ? 'flex' : 'hidden'} items-start justify-between gap-2 border-b border-slate-100 p-3 md:flex md:gap-4 md:p-4`}>
+                    <div className="min-w-0 flex-1 space-y-3">
                       <textarea 
                         value={course.name}
                         onChange={e => updateCourse(course.id, 'name', e.target.value)}
@@ -780,7 +810,7 @@ export default function AbsencePage() {
                             : Math.floor(tDays * (1 - ((course.requirementPercent !== undefined ? course.requirementPercent : 70) / 100)));
 
                           return (
-                            <div className="flex items-center gap-4 pt-1 border-t border-slate-100">
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-1">
                               <div className="flex items-center gap-1.5">
                                 <span className="text-[11px] font-semibold text-slate-500">Zorunluluk: %</span>
                                 <input 
@@ -838,8 +868,8 @@ export default function AbsencePage() {
                     </div>
                   </div>
                   
-                  <div className="p-4 flex items-center justify-between gap-3">
-                    <div className={`flex flex-col items-center justify-center w-20 h-20 rounded-2xl ${statusBg} border border-white/50 shadow-inner shrink-0`}>
+                  <div className="flex items-center justify-between gap-3 p-3 md:p-4">
+                    <div className={`hidden h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl border border-white/50 shadow-inner md:flex ${statusBg}`}>
                       <span className={`text-2xl font-black ${statusText} tracking-tighter`}>
                         {currentAbsences}
                       </span>
@@ -853,7 +883,7 @@ export default function AbsencePage() {
                         <div className="flex flex-col items-center gap-1.5 w-full">
                            <button 
                              onClick={() => setCalendarModalCourse(course)}
-                             className="w-full flex items-center justify-center gap-1.5 bg-[#0c3f79] hover:bg-[#00306a] text-white px-2 py-1.5 rounded-lg transition-colors shadow-sm font-semibold text-xs"
+                             className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-[#0c3f79] px-2 text-xs font-semibold text-white shadow-sm hover:bg-[#00306a] md:min-h-0 md:py-1.5"
                            >
                              <CalendarDays size={14} />
                              Takvimi Aç
@@ -870,6 +900,7 @@ export default function AbsencePage() {
                         <div className="flex items-center gap-3">
                           <button 
                             onClick={() => decrementAbsence(course.id)}
+                            aria-label="Devamsızlık azalt"
                             disabled={currentAbsences === 0 || isUsingCalendar}
                             className={`w-10 h-10 rounded-full flex items-center justify-center text-xl transition-colors shadow-sm border ${
                               isUsingCalendar ? 'opacity-30 cursor-not-allowed bg-slate-100' : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-slate-200/50'
@@ -879,6 +910,7 @@ export default function AbsencePage() {
                           </button>
                           <button 
                             onClick={() => incrementAbsence(course.id)}
+                            aria-label="Devamsızlık ekle"
                             disabled={isUsingCalendar}
                             className={`w-12 h-12 rounded-full flex items-center justify-center text-2xl transition-colors shadow-md ${
                               isUsingCalendar ? 'opacity-30 cursor-not-allowed bg-slate-200 text-slate-500' : 'bg-[#0c3f79] hover:bg-[#00306a] text-white shadow-[#0c3f79]/20'
@@ -891,7 +923,7 @@ export default function AbsencePage() {
                     </div>
                   </div>
                   
-                  <div className="px-4 pb-4 pt-1">
+                  <div className="hidden px-4 pb-4 pt-1 md:block">
                     <div className="flex justify-between text-xs font-medium mb-2">
                       <span className="text-slate-500">Sınır: {limit} gün</span>
                       <span className={statusText}>
